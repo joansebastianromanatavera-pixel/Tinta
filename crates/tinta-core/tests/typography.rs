@@ -172,3 +172,42 @@ fn vocabulary_sees_through_ligatures_and_soft_hyphens() {
         "self-financing"
     );
 }
+
+// --- Double hyphens -------------------------------------------------------
+
+#[test]
+fn a_double_hyphen_between_words_is_a_dash() {
+    assert_eq!(normalize_punctuation("palabra--palabra"), "palabra—palabra");
+}
+
+#[test]
+fn command_line_options_keep_their_hyphens() {
+    assert_eq!(
+        normalize_punctuation("usa --verbose o --dry-run para ver más"),
+        "usa --verbose o --dry-run para ver más"
+    );
+}
+
+#[test]
+fn typewritten_dialogue_gets_its_dashes() {
+    assert_eq!(
+        normalize_punctuation("--Hola --dijo él--. Vamos."),
+        "—Hola —dijo él—. Vamos."
+    );
+}
+
+#[test]
+fn rules_and_tables_made_of_hyphens_are_left_alone() {
+    assert_eq!(normalize_punctuation("------"), "------");
+    assert_eq!(normalize_punctuation("|---|---|"), "|---|---|");
+    assert_eq!(normalize_punctuation("|--|--|"), "|--|--|");
+    assert_eq!(normalize_punctuation("a --> b"), "a --> b");
+}
+
+#[test]
+fn a_triple_hyphen_between_words_is_a_dash() {
+    assert_eq!(
+        normalize_punctuation("palabra---palabra"),
+        "palabra—palabra"
+    );
+}

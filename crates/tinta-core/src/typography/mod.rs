@@ -118,8 +118,77 @@ pub fn collapse_spaces(text: &str) -> String {
 
 /// Ellipses, em dashes and the Spanish dialogue dash.
 pub fn normalize_punctuation(text: &str) -> String {
-    let text = text.replace("...", ELLIPSIS).replace("--", EM_DASH);
+    let text = text.replace("...", ELLIPSIS);
+    let text = typewritten_dashes(&text);
     dialogue_dash(&text)
+}
+
+/// Hyphens a typewriter used for a dash.
+const TYPEWRITER_DASH: usize = 2;
+/// Hyphens LaTeX and some typists use for a dash between words.
+const TYPESET_DASH: usize = 3;
+/// Characters that draw arrows, rules and tables with hyphens (`-->`,
+/// `|--|`): a hyphen run next to them is a drawing, not a dash.
+const DRAWING_CHARS: [char; 6] = ['|', '+', '=', '_', '<', '>'];
+
+/// Turns hyphen runs that stand for a dash into an em dash. Longer runs,
+/// drawings and command-line options (`--verbose`) are kept as written.
+fn typewritten_dashes(text: &str) -> String {
+    let dialogue = opens_dialogue(text);
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = String::with_capacity(text.len());
+    let mut index = 0;
+    while index < chars.len() {
+        if chars[index] != '-' {
+            out.push(chars[index]);
+            index += 1;
+            continue;
+        }
+        let start = index;
+        while chars.get(index) == Some(&'-') {
+            index += 1;
+        }
+        let before = start.checked_sub(1).map(|i| chars[i]);
+        let after = chars.get(index).copied();
+        if is_dash(index - start, before, after, dialogue) {
+            out.push_str(EM_DASH);
+        } else {
+            out.extend(&chars[start..index]);
+        }
+    }
+    out
+}
+
+fn is_dash(run: usize, before: Option<char>, after: Option<char>, dialogue: bool) -> bool {
+    let drawing = [before, after]
+        .iter()
+        .flatten()
+        .any(|c| DRAWING_CHARS.contains(c));
+    match run {
+        _ if drawing => false,
+        TYPEWRITER_DASH => dialogue || !is_option(before, after),
+        TYPESET_DASH => {
+            before.is_some_and(char::is_alphanumeric) && after.is_some_and(char::is_alphanumeric)
+        }
+        _ => false,
+    }
+}
+
+/// `--verbose`: two hyphens that open a word in lowercase.
+fn is_option(before: Option<char>, after: Option<char>) -> bool {
+    before.is_none_or(char::is_whitespace) && after.is_some_and(|c| c.is_ascii_lowercase())
+}
+
+/// The text opens with a dash and speech, as dialogue does (`--Hola`,
+/// `—¿Vienes?`); then `--dijo` is a dash too, not an option.
+fn opens_dialogue(text: &str) -> bool {
+    let trimmed = text.trim_start();
+    let speech = trimmed.trim_start_matches(['-', '—']).trim_start();
+    speech.len() < trimmed.len() && speech.chars().next().is_some_and(opens_speech)
+}
+
+fn opens_speech(c: char) -> bool {
+    c.is_uppercase() || matches!(c, '¿' | '¡' | '“' | '"')
 }
 
 fn dialogue_dash(text: &str) -> String {
@@ -127,11 +196,7 @@ fn dialogue_dash(text: &str) -> String {
         return text.to_owned();
     };
     let speech = rest.trim_start();
-    let opens_speech = speech
-        .chars()
-        .next()
-        .is_some_and(|c| c.is_uppercase() || matches!(c, '¿' | '¡' | '“' | '"'));
-    if opens_speech {
+    if speech.chars().next().is_some_and(opens_speech) {
         format!("{EM_DASH}{speech}")
     } else {
         text.to_owned()
