@@ -24,6 +24,8 @@ const HEADING_MERGE_GAP_RATIO: f32 = 2.5;
 /// Characters that close a sentence, possibly followed by a closing quote.
 const SENTENCE_END: [char; 4] = ['.', '!', '?', '…'];
 const CLOSING_MARKS: [char; 5] = ['"', '”', '»', ')', '’'];
+/// A bold line longer than this is emphasis inside the text, not a title.
+const MAX_BOLD_HEADING_CHARS: usize = 80;
 /// Characters after which a stacked heading continues without a period.
 const TITLE_JOINERS: [char; 6] = ['.', ':', '—', '–', '-', ','];
 
@@ -50,6 +52,8 @@ struct PreviousLine {
 struct PreviousHeading {
     page: usize,
     bottom: f32,
+    /// Set larger than the body, rather than bold at body size.
+    sized: bool,
 }
 
 pub(crate) fn assemble(pages: &[Page], metrics: Metrics) -> Vec<Piece> {
@@ -87,7 +91,7 @@ impl Builder {
     }
 
     fn push(&mut self, page: usize, line: &TextLine, frame: &Frame) {
-        if self.metrics.is_heading_size(line.font_size) {
+        if self.metrics.is_heading_size(line.font_size) || self.is_bold_heading(page, line, frame) {
             self.push_heading(page, line);
         } else {
             self.push_body(page, line, frame);
@@ -97,8 +101,10 @@ impl Builder {
     fn push_heading(&mut self, page: usize, line: &TextLine) {
         self.flush_paragraph();
         self.previous_line = None;
+        let sized = self.metrics.is_heading_size(line.font_size);
         let continues = self.previous_heading.as_ref().is_some_and(|previous| {
             previous.page == page
+                && previous.sized == sized
                 && previous.bottom + line.font_size * HEADING_MERGE_GAP_RATIO >= line.top
         });
         match self.pieces.last_mut() {
@@ -114,6 +120,7 @@ impl Builder {
         self.previous_heading = Some(PreviousHeading {
             page,
             bottom: line.bottom,
+            sized,
         });
     }
 
@@ -133,6 +140,17 @@ impl Builder {
             closes_paragraph: line.right < frame.right - self.metrics.em(SHORT_LINE_EM)
                 && ends_sentence(text),
         });
+    }
+
+    /// A short bold line at body size that stands on its own, as word
+    /// processors set headings. A bold sentence is emphasis, and so is any
+    /// bold line when the whole book is set in bold.
+    fn is_bold_heading(&self, page: usize, line: &TextLine, frame: &Frame) -> bool {
+        line.bold
+            && !self.metrics.body_is_bold
+            && line.char_count() <= MAX_BOLD_HEADING_CHARS
+            && !ends_sentence(&line.text)
+            && self.starts_paragraph(page, line, frame)
     }
 
     fn starts_paragraph(&self, page: usize, line: &TextLine, frame: &Frame) -> bool {

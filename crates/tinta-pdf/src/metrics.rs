@@ -16,12 +16,17 @@ const BODY_SIZE_TOLERANCE: f32 = 1.05;
 /// Fallback gap between lines when the document has too few lines to
 /// measure it, as a fraction of the body size.
 const DEFAULT_LINE_GAP_EM: f32 = 0.25;
+/// When at least this share of the body text is bold, the book is set in
+/// a bold face and bold says nothing about headings.
+const BOLD_BODY_SHARE: f32 = 0.5;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Metrics {
     pub body_size: f32,
     /// Typical whitespace between two consecutive lines of a paragraph.
     pub line_gap: f32,
+    /// The body itself is set in bold.
+    pub body_is_bold: bool,
 }
 
 impl Metrics {
@@ -30,6 +35,7 @@ impl Metrics {
         Self {
             body_size,
             line_gap: line_gap(pages, body_size),
+            body_is_bold: body_is_bold(pages, body_size),
         }
     }
 
@@ -68,6 +74,21 @@ fn body_size(pages: &[Page]) -> f32 {
         .into_iter()
         .max_by_key(|&(_, chars)| chars)
         .map_or(DEFAULT_BODY_SIZE, |(key, _)| size_from_key(key))
+}
+
+/// Whether most characters set at the body size are bold.
+#[allow(clippy::cast_precision_loss)]
+fn body_is_bold(pages: &[Page], body_size: f32) -> bool {
+    let body_key = size_key(body_size);
+    let (bold, total) = pages
+        .iter()
+        .flat_map(|page| &page.lines)
+        .filter(|line| size_key(line.font_size) == body_key)
+        .fold((0, 0), |(bold, total), line| {
+            let chars = line.char_count();
+            (bold + if line.bold { chars } else { 0 }, total + chars)
+        });
+    total > 0 && bold as f32 >= total as f32 * BOLD_BODY_SHARE
 }
 
 /// Median gap between consecutive body lines on the same page. It can be

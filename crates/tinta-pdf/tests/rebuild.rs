@@ -559,3 +559,125 @@ fn an_indented_paragraph_still_inside_the_drop_cap_box_keeps_its_indent() {
         ]
     );
 }
+
+// --- Bold headings -------------------------------------------------------
+
+const NO_HEADINGS: [&str; 0] = [];
+
+fn section_headings(book: &Book) -> Vec<String> {
+    book.chapters()
+        .flat_map(|chapter| chapter.blocks.iter())
+        .filter_map(|block| match block {
+            Block::Heading { text, .. } => Some(text.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn bold_lines_at_body_size_start_chapters() {
+    let doc = document(vec![
+        page().bold("Capítulo 1").paragraph(BODY, "A.").build(),
+        page().bold("Capítulo 2").paragraph(BODY, "B.").build(),
+    ]);
+
+    let book = rebuild(&doc, FALLBACK_TITLE);
+
+    assert_eq!(chapter_titles(&book), ["Capítulo 1", "Capítulo 2"]);
+}
+
+#[test]
+fn bold_lines_under_larger_headings_are_sections() {
+    let doc = document(vec![
+        page()
+            .heading("Uno", CHAPTER_SIZE)
+            .paragraph(BODY, "A.")
+            .bold("Un apartado")
+            .paragraph(BODY, "B.")
+            .build(),
+        page()
+            .heading("Dos", CHAPTER_SIZE)
+            .paragraph(BODY, "C.")
+            .build(),
+    ]);
+
+    let book = rebuild(&doc, FALLBACK_TITLE);
+
+    assert_eq!(chapter_titles(&book), ["Uno", "Dos"]);
+    assert_eq!(section_headings(&book), ["Un apartado"]);
+}
+
+#[test]
+fn a_bold_sentence_is_emphasis_not_a_heading() {
+    let doc = document(vec![page()
+        .heading("Uno", CHAPTER_SIZE)
+        .paragraph(BODY, "A.")
+        .bold("Nunca abras la puerta del sótano.")
+        .paragraph(BODY, "B.")
+        .build()]);
+
+    let book = rebuild(&doc, FALLBACK_TITLE);
+
+    assert_eq!(section_headings(&book), NO_HEADINGS);
+    assert!(paragraphs(&book).contains(&"Nunca abras la puerta del sótano.".to_owned()));
+}
+
+#[test]
+fn a_bold_line_inside_a_paragraph_stays_in_it() {
+    let doc = document(vec![page()
+        .heading("Uno", CHAPTER_SIZE)
+        .indented(BODY)
+        .bold("en negrita a mitad de párrafo")
+        .build()]);
+
+    let book = rebuild(&doc, FALLBACK_TITLE);
+
+    assert_eq!(section_headings(&book), NO_HEADINGS);
+    assert_eq!(
+        paragraphs(&book),
+        [format!("{BODY}\nen negrita a mitad de párrafo")]
+    );
+}
+
+#[test]
+fn a_book_set_in_bold_has_no_bold_headings() {
+    let mut doc = document(vec![
+        page()
+            .paragraph(BODY, "Corto")
+            .paragraph(BODY, "Otro")
+            .build(),
+        page().paragraph(BODY, "Más").build(),
+    ]);
+    doc.pages
+        .iter_mut()
+        .flat_map(|page| &mut page.lines)
+        .for_each(|line| line.bold = true);
+
+    let book = rebuild(&doc, FALLBACK_TITLE);
+
+    assert_eq!(chapter_titles(&book), [FALLBACK_TITLE]);
+    assert_eq!(section_headings(&book), NO_HEADINGS);
+}
+
+#[test]
+fn a_bold_byline_does_not_join_the_title_above_it() {
+    let doc = document(vec![
+        page()
+            .heading("Mi novela", TITLE_SIZE)
+            .bold("Por Ana Pérez (1890)")
+            .build(),
+        page()
+            .heading("Uno", CHAPTER_SIZE)
+            .paragraph(BODY, "A.")
+            .build(),
+        page()
+            .heading("Dos", CHAPTER_SIZE)
+            .paragraph(BODY, "B.")
+            .build(),
+    ]);
+
+    let book = rebuild(&doc, FALLBACK_TITLE);
+
+    assert_eq!(book.metadata.title, "Mi novela");
+    assert_eq!(section_headings(&book), ["Por Ana Pérez (1890)"]);
+}
