@@ -25,6 +25,7 @@ const SAMPLE_RESULT = {
   chapters: 13,
   bytes: 133245,
   fileName: "El retrato de Dorian Gray.epub",
+  skippedImagePages: 1,
 };
 
 /**

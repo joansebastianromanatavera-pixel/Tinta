@@ -28,9 +28,17 @@ fn convert(input: &Path, output: &Path) -> Result<(), String> {
     let started = Instant::now();
     let vendor = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../vendor/pdfium");
     let library = PdfiumLibrary::load(&[vendor]).map_err(|e| e.to_string())?;
-    let raw = read(&library, input, &|_, _| {}).map_err(|e| e.to_string())?;
+    let read = read(&library, input, &|_, _| {}).map_err(|e| e.to_string())?;
+    if read.pages_with_images > 0 {
+        eprintln!(
+            "Aviso: las imágenes de {} páginas todavía no se incluyen.",
+            read.pages_with_images
+        );
+    }
     let book = standard_pipeline()
-        .run(raw, &|progress: Progress| eprintln!("· {}", progress.phase))
+        .run(read.book, &|progress: Progress| {
+            eprintln!("· {}", progress.phase);
+        })
         .map_err(|e| e.to_string())?;
     let bytes = to_bytes(&book, &EpubOptions::for_book(&book, SystemTime::now()))
         .map_err(|e| e.to_string())?;

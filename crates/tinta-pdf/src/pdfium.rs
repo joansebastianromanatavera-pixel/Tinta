@@ -4,7 +4,7 @@
 //! into the [`TextLine`]s of the layout model. pdfium is a native library
 //! loaded at runtime; see `scripts/fetch-pdfium.sh`.
 
-use crate::analysis::{classify, Content};
+use crate::analysis::{classify, pages_with_images, Content};
 use crate::footnotes::LABEL_SYMBOLS;
 use crate::layout::{Document, Page, TextLine, NOTE_CALL};
 use crate::metrics::size_key;
@@ -113,6 +113,14 @@ fn bind(search_dirs: &[PathBuf]) -> Option<Box<dyn PdfiumLibraryBindings>> {
         .or_else(|| Pdfium::bind_to_system_library().ok())
 }
 
+/// A book read from a PDF, with what the reading had to leave out.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PdfBook {
+    pub book: Book,
+    /// Pages whose images are not in the book yet.
+    pub pages_with_images: usize,
+}
+
 /// Reads a PDF into a book. `on_page` receives `(pages_read, page_count)`.
 ///
 /// # Errors
@@ -121,14 +129,17 @@ pub fn read(
     library: &PdfiumLibrary,
     path: &Path,
     on_page: &dyn Fn(usize, usize),
-) -> Result<Book, PdfError> {
+) -> Result<PdfBook, PdfError> {
     let document = extract(library, path, on_page)?;
     match classify(&document) {
         Content::Text => {
             let fallback = path
                 .file_stem()
                 .map_or_else(String::new, |stem| stem.to_string_lossy().into_owned());
-            Ok(rebuild(&document, &fallback))
+            Ok(PdfBook {
+                book: rebuild(&document, &fallback),
+                pages_with_images: pages_with_images(&document),
+            })
         }
         Content::Scanned => Err(PdfError::Scanned),
         Content::Empty => Err(PdfError::Empty),

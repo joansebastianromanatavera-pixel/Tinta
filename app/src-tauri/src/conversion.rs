@@ -45,6 +45,8 @@ pub struct Converted {
     pub chapters: usize,
     pub bytes: u64,
     pub file_name: String,
+    /// Pages whose images could not be included yet.
+    pub skipped_image_pages: usize,
 }
 
 #[derive(Debug, Error)]
@@ -106,10 +108,10 @@ pub fn convert(
         return Err(ConversionError::Unsupported);
     }
     report(reading_progress(0, 1));
-    let raw = tinta_pdf::read(library, source, &|done, total| {
+    let read = tinta_pdf::read(library, source, &|done, total| {
         report(reading_progress(done, total));
     })?;
-    let book = standard_pipeline().run(raw, &|progress: Progress| {
+    let book = standard_pipeline().run(read.book, &|progress: Progress| {
         report(phase_progress(progress));
     })?;
     report(ProgressEvent {
@@ -125,10 +127,11 @@ pub fn convert(
         fraction: 1.0,
         stage: PACKAGING_LABEL,
     });
-    Ok((path, summary(&book, bytes.len(), file_name)))
+    let converted = summary(&book, bytes.len(), file_name, read.pages_with_images);
+    Ok((path, converted))
 }
 
-fn summary(book: &Book, bytes: usize, file_name: String) -> Converted {
+fn summary(book: &Book, bytes: usize, file_name: String, skipped_image_pages: usize) -> Converted {
     Converted {
         title: book.metadata.title.clone(),
         authors: book.metadata.authors.clone(),
@@ -136,6 +139,7 @@ fn summary(book: &Book, bytes: usize, file_name: String) -> Converted {
         chapters: book.chapter_count(),
         bytes: u64::try_from(bytes).unwrap_or(u64::MAX),
         file_name,
+        skipped_image_pages,
     }
 }
 
@@ -250,6 +254,22 @@ mod tests {
         assert!(is_supported(Path::new("/libros/Niebla.PDF")));
         assert!(!is_supported(Path::new("/libros/Niebla.epub")));
         assert!(!is_supported(Path::new("/libros/Niebla")));
+    }
+
+    #[test]
+    fn the_summary_tells_how_many_pages_had_images_left_out() {
+        let book = Book {
+            metadata: tinta_core::Metadata {
+                title: "Niebla".into(),
+                ..tinta_core::Metadata::default()
+            },
+            parts: Vec::new(),
+        };
+
+        let converted = summary(&book, 1024, "Niebla.epub".into(), 3);
+
+        assert_eq!(converted.skipped_image_pages, 3);
+        assert_eq!(converted.title, "Niebla");
     }
 
     #[test]

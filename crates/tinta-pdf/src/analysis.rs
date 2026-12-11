@@ -26,11 +26,7 @@ pub fn classify(document: &Document) -> Content {
         .iter()
         .map(crate::layout::Page::char_count)
         .sum();
-    let pages_with_images = document
-        .pages
-        .iter()
-        .filter(|page| page.image_count > 0)
-        .count();
+    let pages_with_images = pages_with_images(document);
     if chars / pages >= MIN_CHARS_PER_PAGE {
         Content::Text
     } else if pages_with_images * 2 >= pages {
@@ -40,6 +36,15 @@ pub fn classify(document: &Document) -> Content {
     } else {
         Content::Text
     }
+}
+
+/// Pages that draw at least one image.
+pub fn pages_with_images(document: &Document) -> usize {
+    document
+        .pages
+        .iter()
+        .filter(|page| page.image_count > 0)
+        .count()
 }
 
 #[cfg(test)]
@@ -84,6 +89,15 @@ mod tests {
         };
         assert_eq!(classify(&doc), Content::Empty);
         assert_eq!(classify(&Document::default()), Content::Empty);
+    }
+
+    #[test]
+    fn counts_the_pages_that_carry_images() {
+        let doc = Document {
+            pages: vec![page("a", 2), page("b", 0), page("c", 1)],
+            ..Document::default()
+        };
+        assert_eq!(pages_with_images(&doc), 2);
     }
 
     #[test]

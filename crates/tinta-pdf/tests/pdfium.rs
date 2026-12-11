@@ -60,7 +60,9 @@ fn novel() -> Document {
 fn a_real_pdf_keeps_metadata_chapters_and_joined_paragraphs() {
     let path = write_pdf("novel-structure", &novel());
 
-    let book = read(&library(), &path, &ignore_progress).expect("readable PDF");
+    let read = read(&library(), &path, &ignore_progress).expect("readable PDF");
+    assert_eq!(read.pages_with_images, 0);
+    let book = read.book;
 
     assert_eq!(book.metadata.title, "Mar de fondo");
     assert_eq!(book.metadata.authors, ["Ana Pérez"]);
@@ -122,7 +124,7 @@ fn footnotes_and_their_calls_survive_the_real_engine() {
         .build()]);
     let path = write_pdf("footnotes", &doc);
 
-    let book = read(&library(), &path, &ignore_progress).unwrap();
+    let book = read(&library(), &path, &ignore_progress).unwrap().book;
 
     let chapter = &book.parts[0].chapters[0];
     assert_eq!(
@@ -175,7 +177,7 @@ fn a_two_column_page_is_read_column_by_column() {
     let doc = document(vec![two_columns(&LEFT, &RIGHT, Vec::new())]);
     let path = write_pdf("two-columns", &doc);
 
-    let book = read(&library(), &path, &ignore_progress).unwrap();
+    let book = read(&library(), &path, &ignore_progress).unwrap().book;
 
     let texts: Vec<String> = book.parts[0].chapters[0]
         .blocks

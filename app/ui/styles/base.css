@@ -385,6 +385,13 @@ input {
   line-height: var(--leading-relaxed);
 }
 
+/* Something the conversion had to leave out: one step brighter than the
+   note, never a colour. */
+.card__note--notice {
+  margin-top: var(--space-2);
+  color: var(--text-secondary);
+}
+
 .card__actions {
   display: flex;
   justify-content: flex-end;

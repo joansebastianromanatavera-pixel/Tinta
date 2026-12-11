@@ -72,6 +72,13 @@ export function summarize(result) {
   return [chapters, language, formatSize(result.bytes)].filter(Boolean).join(" · ");
 }
 
+/** Tells that some pages had images the book does not include yet. */
+export function imagesNotice(pages) {
+  if (!pages) return "";
+  if (pages === 1) return "Una página tiene imágenes que todavía no se incluyen en el libro.";
+  return `${pages} páginas tienen imágenes que todavía no se incluyen en el libro.`;
+}
+
 export function formatSize(bytes) {
   if (bytes >= BYTES_PER_MB) return `${sizeFormat.format(bytes / BYTES_PER_MB)} MB`;
   return `${sizeFormat.format(Math.max(1, Math.round(bytes / BYTES_PER_KB)))} KB`;
@@ -85,6 +92,7 @@ export function createBookCard({ onClose, onAgain, onSave }) {
   const label = document.getElementById("status-label");
   const detail = document.getElementById("status-detail");
   const note = document.getElementById("card-note");
+  const notice = document.getElementById("card-notice");
   const actions = document.getElementById("card-actions");
   const again = document.getElementById("card-again");
   const save = document.getElementById("card-save");
@@ -109,6 +117,7 @@ export function createBookCard({ onClose, onAgain, onSave }) {
       label.textContent = STARTING_LABEL;
       detail.textContent = "";
       note.hidden = true;
+      notice.hidden = true;
       actions.hidden = true;
       save.disabled = false;
       saveLabel.textContent = SAVE_LABEL;
@@ -128,9 +137,11 @@ export function createBookCard({ onClose, onAgain, onSave }) {
       crossfadeText(label, READY_LABEL);
       detail.textContent = summarize(result);
       note.textContent = READY_NOTE;
+      notice.textContent = imagesNotice(result.skippedImagePages);
       again.hidden = true;
       save.hidden = false;
       reveal(note);
+      if (notice.textContent) reveal(notice);
       reveal(actions);
     },
 

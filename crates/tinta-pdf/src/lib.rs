@@ -24,7 +24,7 @@ use std::collections::HashSet;
 use structure::Outline;
 use tinta_core::{Book, Metadata};
 
-pub use pdfium::{read, PdfError, PdfiumLibrary};
+pub use pdfium::{read, PdfBook, PdfError, PdfiumLibrary};
 
 /// Rebuilds a book from the positioned lines of a document.
 ///

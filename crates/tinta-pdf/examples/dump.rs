@@ -28,7 +28,7 @@ fn main() {
     }
     let started = std::time::Instant::now();
     let book = match read(&library, Path::new(&path), &|_, _| {}) {
-        Ok(book) => book,
+        Ok(read) => read.book,
         Err(error) => {
             eprintln!("{error}");
             std::process::exit(1);
