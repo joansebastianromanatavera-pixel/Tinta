@@ -5,8 +5,10 @@
 //! starts on a first-line indent, on extra vertical space, or after a short
 //! line that closes a sentence. Page breaks alone never split a paragraph.
 
-use crate::layout::{Page, TextLine};
+use crate::footnotes::Calls;
+use crate::layout::{Page, TextLine, NOTE_CALL};
 use crate::metrics::Metrics;
+use tinta_core::{note_index, Note};
 
 /// Indent, in ems, that marks the first line of a paragraph.
 const INDENT_EM: f32 = 0.8;
@@ -31,8 +33,14 @@ const TITLE_JOINERS: [char; 6] = ['.', ':', '—', '–', '-', ','];
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Piece {
-    Heading { text: String, size: f32 },
+    Heading {
+        text: String,
+        size: f32,
+    },
     Paragraph(String),
+    /// A footnote nothing calls, by its book-wide index: it belongs to the
+    /// chapter being read.
+    Note(usize),
 }
 
 /// Geometry of the text block of one page.
@@ -56,23 +64,31 @@ struct PreviousHeading {
     sized: bool,
 }
 
-pub(crate) fn assemble(pages: &[Page], metrics: Metrics) -> Vec<Piece> {
+/// The pieces of the book, with paragraphs calling the returned notes by
+/// their book-wide index.
+pub(crate) fn assemble(
+    pages: &[Page],
+    metrics: Metrics,
+    footnotes: Vec<Vec<Note>>,
+) -> (Vec<Piece>, Vec<Note>) {
     let pages: Vec<Vec<TextLine>> = pages
         .iter()
         .map(|page| merge_drop_caps(&page.lines, metrics))
         .collect();
     let frames = Frames::measure(&pages, metrics);
-    let mut builder = Builder::new(metrics);
+    let mut builder = Builder::new(metrics, Calls::new(footnotes));
     for (index, lines) in pages.iter().enumerate() {
         for line in lines {
             builder.push(index, line, frames.for_page(index));
         }
+        builder.end_page(index);
     }
     builder.finish()
 }
 
 struct Builder {
     metrics: Metrics,
+    calls: Calls,
     pieces: Vec<Piece>,
     paragraph: Option<String>,
     previous_line: Option<PreviousLine>,
@@ -80,9 +96,10 @@ struct Builder {
 }
 
 impl Builder {
-    fn new(metrics: Metrics) -> Self {
+    fn new(metrics: Metrics, calls: Calls) -> Self {
         Self {
             metrics,
+            calls,
             pieces: Vec::new(),
             paragraph: None,
             previous_line: None,
@@ -107,13 +124,15 @@ impl Builder {
                 && previous.sized == sized
                 && previous.bottom + line.font_size * HEADING_MERGE_GAP_RATIO >= line.top
         });
+        // A call in a title is dropped: its note still closes the chapter.
+        let title = line.text.replace(NOTE_CALL, "");
         match self.pieces.last_mut() {
             Some(Piece::Heading { text, size }) if continues => {
-                join_title(text, &line.text);
+                join_title(text, &title);
                 *size = size.max(line.font_size);
             }
             _ => self.pieces.push(Piece::Heading {
-                text: line.text.trim().to_owned(),
+                text: title.trim().to_owned(),
                 size: line.font_size,
             }),
         }
@@ -126,7 +145,8 @@ impl Builder {
 
     fn push_body(&mut self, page: usize, line: &TextLine, frame: &Frame) {
         self.previous_heading = None;
-        let text = line.text.trim();
+        let linked = self.calls.link(page, line);
+        let text = linked.trim();
         if self.starts_paragraph(page, line, frame) {
             self.flush_paragraph();
             self.paragraph = Some(text.to_owned());
@@ -170,9 +190,15 @@ impl Builder {
         }
     }
 
-    fn finish(mut self) -> Vec<Piece> {
+    /// Footnotes of the page that nothing called join the current chapter.
+    fn end_page(&mut self, page: usize) {
+        let uncalled = self.calls.uncalled(page);
+        self.pieces.extend(uncalled.into_iter().map(Piece::Note));
+    }
+
+    fn finish(mut self) -> (Vec<Piece>, Vec<Note>) {
         self.flush_paragraph();
-        self.pieces
+        (self.pieces, self.calls.into_notes())
     }
 }
 
@@ -291,8 +317,13 @@ fn is_drop_cap(line: &TextLine, metrics: Metrics) -> bool {
         && chars.next().is_none()
 }
 
+/// Whether the text closes a sentence, looking past closing quotes and
+/// note calls (`lejos.»¹`).
 fn ends_sentence(text: &str) -> bool {
-    text.trim_end_matches(CLOSING_MARKS).ends_with(SENTENCE_END)
+    text.trim_end_matches(|c: char| {
+        CLOSING_MARKS.contains(&c) || c == NOTE_CALL || note_index(c).is_some()
+    })
+    .ends_with(SENTENCE_END)
 }
 
 /// Joins a heading line to the title above it: a wrapped title continues
@@ -316,6 +347,13 @@ mod tests {
         assert!(ends_sentence("—¿Vienes?»"));
         assert!(ends_sentence("Fin.”"));
         assert!(!ends_sentence("y entonces"));
+    }
+
+    #[test]
+    fn sentence_ends_before_a_note_call() {
+        assert!(ends_sentence("lejos.»\u{FFFC}"));
+        let call = tinta_core::note_call(0).unwrap();
+        assert!(ends_sentence(&format!("lejos.{call}")));
     }
 
     #[test]

@@ -10,7 +10,7 @@
 use crate::metrics::size_key;
 use crate::paragraphs::Piece;
 use std::collections::BTreeMap;
-use tinta_core::{Block, Book, Chapter, Metadata, Part};
+use tinta_core::{note_call, note_index, Block, Book, Chapter, Metadata, Note, Part};
 
 /// Section headings start at this level; the chapter title is level 1.
 const FIRST_SECTION_LEVEL: u8 = 2;
@@ -48,12 +48,15 @@ impl Outline {
 
     /// Lays the pieces out as parts and chapters. Text that comes before
     /// the first chapter heading goes into a chapter named after the book.
-    pub fn into_book(self, metadata: Metadata) -> Book {
+    /// `notes` are the footnotes the pieces call by book-wide index; each
+    /// chapter adopts the ones it calls.
+    pub fn into_book(self, metadata: Metadata, notes: Vec<Note>) -> Book {
         let book_title = metadata.title.clone();
-        let mut layout = Layout::new(&book_title);
+        let mut layout = Layout::new(&book_title, notes);
         for piece in self.pieces {
             match piece {
-                Piece::Paragraph(text) => layout.push_block(Block::paragraph(text)),
+                Piece::Paragraph(text) => layout.push_paragraph(&text),
+                Piece::Note(index) => layout.adopt_uncalled(index),
                 Piece::Heading { text, size } => match self.ranks[&size_key(size)] {
                     Rank::Part => layout.open_part(text),
                     Rank::Chapter => layout.open_chapter(text),
@@ -88,7 +91,7 @@ fn take_title_page(pieces: &mut Vec<Piece>) -> Option<String> {
         {
             match pieces.remove(0) {
                 Piece::Heading { text, .. } => Some(text),
-                Piece::Paragraph(_) => None,
+                Piece::Paragraph(_) | Piece::Note(_) => None,
             }
         }
         _ => None,
@@ -135,6 +138,8 @@ fn opens_into(pieces: &[Piece], outer: u32, inner: u32) -> bool {
 /// Accumulates parts and chapters while walking the pieces in order.
 struct Layout<'t> {
     book_title: &'t str,
+    /// Footnotes by book-wide index, taken as chapters adopt them.
+    notes: Vec<Option<Note>>,
     parts: Vec<Part>,
     part: Part,
     chapter: Option<Chapter>,
@@ -144,9 +149,10 @@ struct Layout<'t> {
 }
 
 impl<'t> Layout<'t> {
-    fn new(book_title: &'t str) -> Self {
+    fn new(book_title: &'t str, notes: Vec<Note>) -> Self {
         Self {
             book_title,
+            notes: notes.into_iter().map(Some).collect(),
             parts: Vec::new(),
             part: Part::default(),
             chapter: None,
@@ -155,16 +161,44 @@ impl<'t> Layout<'t> {
     }
 
     fn push_block(&mut self, block: Block) {
+        self.current_chapter().blocks.push(block);
+    }
+
+    /// A paragraph whose note calls are renumbered within the chapter.
+    fn push_paragraph(&mut self, text: &str) {
+        let mut adopted = String::with_capacity(text.len());
+        for c in text.chars() {
+            match note_index(c).and_then(|index| self.adopt(index)) {
+                Some(call) => adopted.push(call),
+                None if note_index(c).is_some() => {}
+                None => adopted.push(c),
+            }
+        }
+        self.push_block(Block::paragraph(adopted));
+    }
+
+    /// Moves a footnote into the current chapter; returns its new call.
+    fn adopt(&mut self, index: usize) -> Option<char> {
+        let note = self.notes.get_mut(index)?.take()?;
+        let notes = &mut self.current_chapter().notes;
+        notes.push(note);
+        note_call(notes.len() - 1)
+    }
+
+    fn adopt_uncalled(&mut self, index: usize) {
+        self.adopt(index);
+    }
+
+    /// The chapter being filled; text before any chapter heading opens one
+    /// named after the book.
+    fn current_chapter(&mut self) -> &mut Chapter {
         let book_title = self.book_title;
         let front_matter = !self.has_real_chapter;
-        self.chapter
-            .get_or_insert_with(|| Chapter {
-                title: book_title.to_owned(),
-                front_matter,
-                ..Chapter::default()
-            })
-            .blocks
-            .push(block);
+        self.chapter.get_or_insert_with(|| Chapter {
+            title: book_title.to_owned(),
+            front_matter,
+            ..Chapter::default()
+        })
     }
 
     fn open_chapter(&mut self, title: String) {

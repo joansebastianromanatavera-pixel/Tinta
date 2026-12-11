@@ -4,7 +4,7 @@
 
 pub mod pdf;
 
-use tinta_pdf::layout::{Document, Page, TextLine};
+use tinta_pdf::layout::{Document, Page, TextLine, NOTE_CALL};
 
 pub const PAGE_WIDTH: f32 = 432.0;
 pub const PAGE_HEIGHT: f32 = 648.0;
@@ -16,6 +16,9 @@ pub const HEADER_TOP: f32 = 30.0;
 pub const FOOTER_TOP: f32 = 610.0;
 pub const INDENT: f32 = 16.0;
 pub const DROP_CAP_SIZE: f32 = 30.0;
+pub const FOOTNOTE_SIZE: f32 = 8.0;
+/// Leading of footnote lines.
+const FOOTNOTE_LEADING: f32 = 10.0;
 const DROP_CAP_RIGHT: f32 = MARGIN + 10.0;
 const WORD_SPACE: f32 = 6.0;
 /// Space below a heading, as a fraction of its font size.
@@ -43,16 +46,35 @@ pub fn document(pages: Vec<Page>) -> Document {
     }
 }
 
+/// A line of text. `[^label]` in `text` marks a superscript note call.
 fn text_line(text: &str, left: f32, right: f32, top: f32, size: f32) -> TextLine {
+    let (text, note_calls) = note_calls(text);
     TextLine {
-        text: text.to_owned(),
+        text,
         left,
         right,
         top,
         bottom: top + size,
         font_size: size,
         bold: false,
+        note_calls,
     }
+}
+
+/// Replaces each `[^label]` with the note call mark, collecting the labels.
+fn note_calls(text: &str) -> (String, Vec<String>) {
+    let mut out = String::new();
+    let mut labels = Vec::new();
+    let mut rest = text;
+    while let Some(start) = rest.find("[^") {
+        let end = start + rest[start..].find(']').expect("closed note call");
+        out.push_str(&rest[..start]);
+        out.push(NOTE_CALL);
+        labels.push(rest[start + 2..end].to_owned());
+        rest = &rest[end + 1..];
+    }
+    out.push_str(rest);
+    (out, labels)
 }
 
 fn natural_width(text: &str, size: f32) -> f32 {
@@ -142,6 +164,21 @@ impl PageBuilder {
         let mut line = text_line(text, MARGIN, right, self.cursor, BODY_SIZE);
         line.bold = true;
         self.push(line);
+        self
+    }
+
+    /// A footnote line at the foot of the text: `label` then the note, set
+    /// small. `[^1]` as the label sets it as a superscript.
+    pub fn footnote(self, label: &str, text: &str) -> Self {
+        self.footnote_line(&format!("{label} {text}"))
+    }
+
+    /// A footnote line that continues the note above it.
+    pub fn footnote_line(mut self, text: &str) -> Self {
+        let right = MARGIN + natural_width(text, FOOTNOTE_SIZE);
+        let line = text_line(text, MARGIN, right, self.cursor, FOOTNOTE_SIZE);
+        self.cursor = line.top + FOOTNOTE_LEADING;
+        self.lines.push(line);
         self
     }
 

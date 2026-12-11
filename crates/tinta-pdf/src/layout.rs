@@ -4,6 +4,10 @@
 //! the adapter fills it, everything else only reads it. Coordinates are in
 //! PDF points and grow downwards from the top-left corner of the page.
 
+/// Stands in the text of a line for a superscript note call; the call's
+/// label is in [`TextLine::note_calls`], in the same order.
+pub const NOTE_CALL: char = '\u{FFFC}';
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Document {
     /// Title from the PDF metadata, if any.
@@ -34,6 +38,8 @@ pub struct TextLine {
     pub font_size: f32,
     /// Every glyph of the line is set in a bold face.
     pub bold: bool,
+    /// Labels of the superscript note calls marked by [`NOTE_CALL`].
+    pub note_calls: Vec<String>,
 }
 
 impl TextLine {

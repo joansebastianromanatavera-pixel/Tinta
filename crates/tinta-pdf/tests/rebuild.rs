@@ -3,7 +3,7 @@
 mod support;
 
 use support::{document, page};
-use tinta_core::{Block, Book};
+use tinta_core::{note_call, Block, Book, Note};
 use tinta_pdf::rebuild;
 
 const CHAPTER_SIZE: f32 = 18.0;
@@ -680,4 +680,175 @@ fn a_bold_byline_does_not_join_the_title_above_it() {
 
     assert_eq!(book.metadata.title, "Mi novela");
     assert_eq!(section_headings(&book), ["Por Ana Pérez (1890)"]);
+}
+
+// --- Footnotes -------------------------------------------------------------
+
+fn note(label: &str, text: &str) -> Note {
+    Note {
+        label: label.into(),
+        text: text.into(),
+    }
+}
+
+fn call(index: usize) -> char {
+    note_call(index).unwrap()
+}
+
+#[test]
+fn a_footnote_leaves_the_text_and_its_call_links_to_it() {
+    let doc = document(vec![page()
+        .heading("Uno", CHAPTER_SIZE)
+        .indented(BODY)
+        .last("y se fue[^1] lejos.")
+        .gap()
+        .footnote("1", "Una nota al pie.")
+        .build()]);
+
+    let book = rebuild(&doc, FALLBACK_TITLE);
+
+    let chapter = &book.parts[0].chapters[0];
+    assert_eq!(chapter.notes, [note("1", "Una nota al pie.")]);
+    assert_eq!(
+        paragraphs(&book),
+        [format!("{BODY}\ny se fue{} lejos.", call(0))]
+    );
+}
+
+#[test]
+fn a_footnote_that_runs_onto_the_next_page_stays_one_note() {
+    let doc = document(vec![
+        page()
+            .heading("Uno", CHAPTER_SIZE)
+            .indented(BODY)
+            .last("dicho[^1] así.")
+            .gap()
+            .footnote("1", "Empieza la nota")
+            .build(),
+        page()
+            .paragraph(BODY, "Sigue el texto.")
+            .gap()
+            .footnote_line("y termina aquí.")
+            .build(),
+    ]);
+
+    let book = rebuild(&doc, FALLBACK_TITLE);
+
+    assert_eq!(
+        book.parts[0].chapters[0].notes,
+        [note("1", "Empieza la nota\ny termina aquí.")]
+    );
+    assert!(paragraphs(&book).iter().all(|p| !p.contains("termina")));
+}
+
+#[test]
+fn symbols_and_superscript_labels_mark_footnotes_too() {
+    let doc = document(vec![page()
+        .heading("Uno", CHAPTER_SIZE)
+        .indented(BODY)
+        .last("uno[^*] y dos[^2].")
+        .gap()
+        .footnote("*", "Con asterisco.")
+        .footnote("[^2]", "Con superíndice.")
+        .build()]);
+
+    let book = rebuild(&doc, FALLBACK_TITLE);
+
+    assert_eq!(
+        book.parts[0].chapters[0].notes,
+        [note("*", "Con asterisco."), note("2", "Con superíndice.")]
+    );
+    assert_eq!(
+        paragraphs(&book),
+        [format!("{BODY}\nuno{} y dos{}.", call(0), call(1))]
+    );
+}
+
+#[test]
+fn notes_are_numbered_within_each_chapter() {
+    let doc = document(vec![
+        page()
+            .heading("Uno", CHAPTER_SIZE)
+            .indented(BODY)
+            .last("a[^1].")
+            .gap()
+            .footnote("1", "Nota uno.")
+            .build(),
+        page()
+            .heading("Dos", CHAPTER_SIZE)
+            .indented(BODY)
+            .last("b[^2].")
+            .gap()
+            .footnote("2", "Nota dos.")
+            .build(),
+    ]);
+
+    let book = rebuild(&doc, FALLBACK_TITLE);
+
+    let second = &book.parts[0].chapters[1];
+    assert_eq!(second.notes, [note("2", "Nota dos.")]);
+    assert_eq!(paragraphs(&book)[1], format!("{BODY}\nb{}.", call(0)));
+}
+
+#[test]
+fn a_superscript_without_a_footnote_is_plain_text() {
+    let doc = document(vec![page()
+        .heading("Uno", CHAPTER_SIZE)
+        .indented(BODY)
+        .last("E = mc[^2] siempre.")
+        .build()]);
+
+    let book = rebuild(&doc, FALLBACK_TITLE);
+
+    assert_eq!(paragraphs(&book), [format!("{BODY}\nE = mc2 siempre.")]);
+    assert_eq!(book.parts[0].chapters[0].notes, []);
+}
+
+#[test]
+fn a_footnote_nobody_calls_is_kept_in_its_chapter() {
+    let doc = document(vec![page()
+        .heading("Uno", CHAPTER_SIZE)
+        .paragraph(BODY, "Sin llamadas.")
+        .gap()
+        .footnote("1", "Nota huérfana.")
+        .build()]);
+
+    let book = rebuild(&doc, FALLBACK_TITLE);
+
+    assert_eq!(
+        book.parts[0].chapters[0].notes,
+        [note("1", "Nota huérfana.")]
+    );
+    assert!(paragraphs(&book).iter().all(|p| !p.contains("huérfana")));
+}
+
+#[test]
+fn small_text_without_note_labels_stays_in_the_text() {
+    let doc = document(vec![page()
+        .heading("Uno", CHAPTER_SIZE)
+        .paragraph(BODY, "Texto.")
+        .gap()
+        .footnote_line("Fotografía de autor desconocido.")
+        .build()]);
+
+    let book = rebuild(&doc, FALLBACK_TITLE);
+
+    assert_eq!(book.parts[0].chapters[0].notes, []);
+    assert!(paragraphs(&book).contains(&"Fotografía de autor desconocido.".to_owned()));
+}
+
+#[test]
+fn the_page_number_below_the_footnotes_is_still_removed() {
+    let doc = document(vec![page()
+        .heading("Uno", CHAPTER_SIZE)
+        .indented(BODY)
+        .last("dicho[^1] así.")
+        .gap()
+        .footnote("1", "La nota.")
+        .footer("12")
+        .build()]);
+
+    let book = rebuild(&doc, FALLBACK_TITLE);
+
+    assert_eq!(book.parts[0].chapters[0].notes, [note("1", "La nota.")]);
 }

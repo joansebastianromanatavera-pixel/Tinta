@@ -10,6 +10,7 @@ pub mod analysis;
 pub mod layout;
 pub mod pdfium;
 
+mod footnotes;
 mod furniture;
 mod metrics;
 mod paragraphs;
@@ -34,7 +35,9 @@ pub fn rebuild(document: &Document, fallback_title: &str) -> Book {
     let metrics = Metrics::measure(&pages);
     let titles = known_titles(document, &pages, metrics);
     furniture::strip(&mut pages, metrics, &titles);
-    let outline = Outline::new(paragraphs::assemble(&pages, metrics));
+    let footnotes = footnotes::extract(&mut pages, metrics);
+    let (pieces, notes) = paragraphs::assemble(&pages, metrics, footnotes);
+    let outline = Outline::new(pieces);
     let title = plausible(document.title.as_deref())
         .or(outline.title_page.clone())
         .unwrap_or_else(|| fallback_title.to_owned());
@@ -43,7 +46,7 @@ pub fn rebuild(document: &Document, fallback_title: &str) -> Book {
         authors: plausible(document.author.as_deref()).into_iter().collect(),
         ..Metadata::default()
     };
-    outline.into_book(metadata)
+    outline.into_book(metadata, notes)
 }
 
 /// Titles a running header may repeat: the book title and every heading.

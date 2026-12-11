@@ -5,7 +5,7 @@
 //! loaded at runtime; see `scripts/fetch-pdfium.sh`.
 
 use crate::analysis::{classify, Content};
-use crate::layout::{Document, Page, TextLine};
+use crate::layout::{Document, Page, TextLine, NOTE_CALL};
 use crate::metrics::size_key;
 use crate::rebuild;
 use pdfium_render::prelude::*;
@@ -40,6 +40,8 @@ fn normalize_glyph(c: char) -> Option<Glyph> {
     match c {
         '\n' | '\r' => Some(Glyph::LineBreak),
         ENGINE_HYPHEN => Some(Glyph::Visible('-')),
+        // Reserved for note calls: never let the source text fake one.
+        NOTE_CALL => None,
         c if c.is_whitespace() => Some(Glyph::Space),
         c if c.is_control() => None,
         c => Some(Glyph::Visible(c)),
@@ -295,6 +297,7 @@ impl LineDraft {
             top: self.top,
             bottom: self.bottom,
             bold: self.all_bold,
+            note_calls: Vec::new(),
         })
     }
 
