@@ -8,5 +8,5 @@ pub mod phases;
 pub mod pipeline;
 pub mod typography;
 
-pub use model::{Block, Book, Chapter, Metadata, Part, Series};
+pub use model::{note_call, note_index, Block, Book, Chapter, Metadata, Note, Part, Series};
 pub use pipeline::{Phase, PhaseError, Pipeline, PipelineError, Progress, ProgressSink};

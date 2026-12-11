@@ -160,8 +160,8 @@ impl<'t> Layout<'t> {
         self.chapter
             .get_or_insert_with(|| Chapter {
                 title: book_title.to_owned(),
-                blocks: Vec::new(),
                 front_matter,
+                ..Chapter::default()
             })
             .blocks
             .push(block);
@@ -173,7 +173,7 @@ impl<'t> Layout<'t> {
         self.chapter = Some(Chapter {
             title,
             blocks: Vec::new(),
-            front_matter: false,
+            ..Chapter::default()
         });
     }
 

@@ -42,6 +42,39 @@ pub struct Chapter {
     /// epigraph): "Go to beginning" skips it and it gets no drop cap.
     #[serde(default)]
     pub front_matter: bool,
+    /// Footnotes, called from the text by [`note_call`] markers whose
+    /// index is the position of the note in this list.
+    #[serde(default)]
+    pub notes: Vec<Note>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct Note {
+    /// Mark the source used for the note: `1`, `*`, `†`…
+    pub label: String,
+    pub text: String,
+}
+
+/// First code point of the markers that call notes from the text: the
+/// Supplementary Private Use Area-A, which no real text uses and no
+/// typographic rule touches.
+const NOTE_CALL_BASE: u32 = 0xF_0000;
+/// Last code point of that area that is a valid character.
+const NOTE_CALL_LAST: u32 = 0xF_FFFD;
+
+/// The marker that calls the note at `index` of its chapter, or `None`
+/// past the 65 534 notes a chapter can hold.
+pub fn note_call(index: usize) -> Option<char> {
+    let code = u32::try_from(index).ok()?.checked_add(NOTE_CALL_BASE)?;
+    (code <= NOTE_CALL_LAST).then(|| char::from_u32(code))?
+}
+
+/// The chapter note index a marker calls, if `c` is a note call.
+pub fn note_index(c: char) -> Option<usize> {
+    let code = u32::from(c);
+    (NOTE_CALL_BASE..=NOTE_CALL_LAST)
+        .contains(&code)
+        .then(|| usize::try_from(code - NOTE_CALL_BASE).ok())?
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -8,6 +8,7 @@
 
 mod contents;
 mod navigation;
+mod notes;
 mod options;
 mod package;
 mod xhtml;

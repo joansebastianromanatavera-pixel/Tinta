@@ -4,6 +4,7 @@
 //! font, size and margins. The opening paragraph of a chapter carries a
 //! drop cap and a small-caps lead-in, as in a professionally set book.
 
+use crate::notes::NoteCalls;
 use crate::xml::escape;
 use std::fmt::Write as _;
 use tinta_core::{Block, Chapter};
@@ -31,9 +32,11 @@ pub(crate) fn chapter(chapter: &Chapter, language: &str) -> String {
         )
     };
     let mut body = format!("{section}<h1>{}</h1>", escape(&chapter.title));
+    let mut calls = NoteCalls::new(&chapter.notes);
     for block in &chapter.blocks {
-        body.push_str(&self::block(block));
+        body.push_str(&self::block(block, &mut calls));
     }
+    body.push_str(&calls.section());
     body.push_str("</section>");
     document(&chapter.title, language, matter, &body)
 }
@@ -65,18 +68,18 @@ fn document(title: &str, language: &str, matter: &str, body: &str) -> String {
     )
 }
 
-fn block(block: &Block) -> String {
+fn block(block: &Block, calls: &mut NoteCalls) -> String {
     match block {
         Block::Paragraph {
             text,
             opening: true,
-        } => format!(r#"<p class="opening">{}</p>"#, opening(text)),
-        Block::Paragraph { text, .. } => format!("<p>{}</p>", escape(text)),
+        } => format!(r#"<p class="opening">{}</p>"#, opening(text, calls)),
+        Block::Paragraph { text, .. } => format!("<p>{}</p>", calls.inline(text)),
         Block::Heading { level, text } => {
             let level = (*level).clamp(2, DEEPEST_HEADING);
-            format!("<h{level}>{}</h{level}>", escape(text))
+            format!("<h{level}>{}</h{level}>", calls.inline(text))
         }
-        Block::Quote { text } => format!("<blockquote><p>{}</p></blockquote>", escape(text)),
+        Block::Quote { text } => format!("<blockquote><p>{}</p></blockquote>", calls.inline(text)),
         Block::Image { source, alt } => format!(
             r#"<figure><img src="../images/{}" alt="{}"/></figure>"#,
             escape(source),
@@ -86,7 +89,7 @@ fn block(block: &Block) -> String {
 }
 
 /// `<span class="drop-cap">E</span><span class="lead-in">ra una mañana</span> de sol.`
-fn opening(text: &str) -> String {
+fn opening(text: &str, calls: &mut NoteCalls) -> String {
     let (lead_in, rest) = split_lead_in(text);
     let (drop_cap, lead_in) = split_drop_cap(lead_in);
     let mut html = String::new();
@@ -98,9 +101,13 @@ fn opening(text: &str) -> String {
         );
     }
     if !lead_in.is_empty() {
-        let _ = write!(html, r#"<span class="lead-in">{}</span>"#, escape(lead_in));
+        let _ = write!(
+            html,
+            r#"<span class="lead-in">{}</span>"#,
+            calls.inline(lead_in)
+        );
     }
-    html.push_str(&escape(rest));
+    html.push_str(&calls.inline(rest));
     html
 }
 
@@ -182,7 +189,7 @@ mod tests {
     #[test]
     fn a_one_letter_word_is_its_own_drop_cap() {
         assert_eq!(
-            opening("I suppose you have heard"),
+            opening("I suppose you have heard", &mut NoteCalls::new(&[])),
             concat!(
                 r#"<span class="drop-cap">I</span><span class="lead-in"> suppose you</span>"#,
                 " have heard"

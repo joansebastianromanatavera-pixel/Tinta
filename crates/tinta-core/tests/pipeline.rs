@@ -1,12 +1,14 @@
 use std::cell::RefCell;
 use tinta_core::phases::{DropEmptyChapters, MarkOpeningParagraphs, TypographyCleanup};
-use tinta_core::{Block, Book, Chapter, Metadata, Part, Phase, PhaseError, Pipeline, Progress};
+use tinta_core::{
+    Block, Book, Chapter, Metadata, Note, Part, Phase, PhaseError, Pipeline, Progress,
+};
 
 fn chapter(title: &str, blocks: Vec<Block>) -> Chapter {
     Chapter {
         title: title.into(),
         blocks,
-        front_matter: false,
+        ..Chapter::default()
     }
 }
 
@@ -262,4 +264,35 @@ fn cleanup_also_cleans_part_titles() {
     let book = TypographyCleanup.apply(book).unwrap();
 
     assert_eq!(book.parts[0].title.as_deref(), Some("La fiesta de “todos”"));
+}
+
+#[test]
+fn note_calls_round_trip_through_their_marker() {
+    for index in [0, 1, 41, 9_999] {
+        let call = tinta_core::note_call(index).unwrap();
+        assert_eq!(tinta_core::note_index(call), Some(index));
+    }
+    assert_eq!(tinta_core::note_index('a'), None);
+}
+
+#[test]
+fn cleanup_cleans_notes_and_leaves_their_calls_in_place() {
+    let call = tinta_core::note_call(0).unwrap();
+    let mut chapter = chapter(
+        "Uno",
+        vec![Block::paragraph(format!("Dijo \"no\"{call} y se fue."))],
+    );
+    chapter.notes.push(Note {
+        label: "1".into(),
+        text: "Una nota con ﬁn y \"comillas\".".into(),
+    });
+
+    let book = TypographyCleanup.apply(book(vec![chapter])).unwrap();
+
+    let chapter = &book.parts[0].chapters[0];
+    assert_eq!(
+        chapter.blocks[0],
+        Block::paragraph(format!("Dijo “no”{call} y se fue."))
+    );
+    assert_eq!(chapter.notes[0].text, "Una nota con fin y “comillas”.");
 }

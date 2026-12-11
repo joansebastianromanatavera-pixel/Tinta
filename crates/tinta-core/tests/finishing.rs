@@ -1,7 +1,7 @@
 //! The finishing phases: language detection and final validation.
 
 use tinta_core::phases::{DetectLanguage, Validate};
-use tinta_core::{Block, Book, Chapter, Metadata, Part, Phase};
+use tinta_core::{Block, Book, Chapter, Metadata, Note, Part, Phase};
 
 const SPANISH: &str = "En un lugar de la Mancha, de cuyo nombre no quiero acordarme, no ha \
     mucho tiempo que vivía un hidalgo de los de lanza en astillero, adarga antigua, rocín \
@@ -21,7 +21,7 @@ fn book_with(texts: &[&str]) -> Book {
             chapters: vec![Chapter {
                 title: "Uno".into(),
                 blocks: texts.iter().map(|text| Block::paragraph(*text)).collect(),
-                front_matter: false,
+                ..Chapter::default()
             }],
         }],
     }
@@ -109,4 +109,31 @@ fn a_book_without_any_text_is_invalid() {
     let error = Validate.apply(book).unwrap_err();
 
     assert_eq!(error.0, "El libro no tiene texto");
+}
+
+#[test]
+fn a_note_call_without_its_note_is_invalid() {
+    let mut book = book_with(&[SPANISH]);
+    let call = tinta_core::note_call(0).unwrap();
+    book.parts[0].chapters[0].blocks[0] = Block::paragraph(format!("Texto{call}."));
+
+    let error = Validate.apply(book).unwrap_err();
+
+    assert_eq!(error.0, "La nota 1 del capítulo 1 no existe");
+}
+
+#[test]
+fn a_note_call_with_its_note_is_valid() {
+    let mut book = book_with(&[SPANISH]);
+    let call = tinta_core::note_call(0).unwrap();
+    let chapter = &mut book.parts[0].chapters[0];
+    chapter
+        .blocks
+        .push(Block::paragraph(format!("Texto{call}.")));
+    chapter.notes.push(Note {
+        label: "1".into(),
+        text: "La nota.".into(),
+    });
+
+    assert!(Validate.apply(book).is_ok());
 }

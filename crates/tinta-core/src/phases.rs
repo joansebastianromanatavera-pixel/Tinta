@@ -1,7 +1,7 @@
 //! Built-in pipeline phases that operate on the book model.
 
 use crate::language;
-use crate::model::{Block, Book};
+use crate::model::{note_index, Block, Book};
 use crate::pipeline::{Phase, PhaseError, Pipeline};
 use crate::typography::{self, Vocabulary};
 
@@ -14,11 +14,10 @@ impl Phase for TypographyCleanup {
     }
 
     fn apply(&self, mut book: Book) -> Result<Book, PhaseError> {
-        let vocabulary = Vocabulary::from_texts(
-            book.chapters()
-                .flat_map(|chapter| &chapter.blocks)
-                .filter_map(Block::text),
-        );
+        let vocabulary = Vocabulary::from_texts(book.chapters().flat_map(|chapter| {
+            let blocks = chapter.blocks.iter().filter_map(Block::text);
+            blocks.chain(chapter.notes.iter().map(|note| note.text.as_str()))
+        }));
         for title in book.parts.iter_mut().filter_map(|part| part.title.as_mut()) {
             *title = typography::clean(title);
         }
@@ -26,6 +25,9 @@ impl Phase for TypographyCleanup {
             chapter.title = typography::clean(&chapter.title);
             for text in chapter.blocks.iter_mut().filter_map(Block::text_mut) {
                 *text = typography::clean_with(text, &vocabulary);
+            }
+            for note in &mut chapter.notes {
+                note.text = typography::clean_with(&note.text, &vocabulary);
             }
         }
         Ok(book)
@@ -116,6 +118,7 @@ impl Phase for Validate {
                 index + 1
             )));
         }
+        validate_note_calls(&book)?;
         let has_text = book
             .chapters()
             .flat_map(|chapter| &chapter.blocks)
@@ -125,6 +128,27 @@ impl Phase for Validate {
         }
         Ok(book)
     }
+}
+
+/// Every note call points to a note of its own chapter.
+fn validate_note_calls(book: &Book) -> Result<(), PhaseError> {
+    for (number, chapter) in book.chapters().enumerate() {
+        let missing = chapter
+            .blocks
+            .iter()
+            .filter_map(Block::text)
+            .flat_map(str::chars)
+            .filter_map(note_index)
+            .find(|&index| index >= chapter.notes.len());
+        if let Some(index) = missing {
+            return Err(PhaseError(format!(
+                "La nota {} del capítulo {} no existe",
+                index + 1,
+                number + 1
+            )));
+        }
+    }
+    Ok(())
 }
 
 /// Every phase, in the order a conversion runs them: empty chapters go

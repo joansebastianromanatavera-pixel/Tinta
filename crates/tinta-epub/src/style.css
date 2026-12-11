@@ -113,3 +113,29 @@ figure {
 img {
   max-width: 100%;
 }
+
+/* Footnote calls: small, raised, and not underlined like other links. */
+sup {
+  font-size: 0.7em;
+  line-height: 0;
+  vertical-align: super;
+}
+
+a.noteref,
+a.note-label {
+  text-decoration: none;
+}
+
+/* Notes close the chapter, set apart by a thin rule. */
+section.notes {
+  margin-top: 2.5em;
+  padding-top: 0.6em;
+  border-top: 1px solid;
+}
+
+section.notes p {
+  margin: 0 0 0.5em;
+  text-indent: 0;
+  font-size: 0.85em;
+  text-align: left;
+}

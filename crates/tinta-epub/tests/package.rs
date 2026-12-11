@@ -1,7 +1,7 @@
 //! The EPUB package as a Kindle and epubcheck see it.
 
 use std::io::{Cursor, Read};
-use tinta_core::{Block, Book, Chapter, Metadata, Part, Series};
+use tinta_core::{Block, Book, Chapter, Metadata, Note, Part, Series};
 use tinta_epub::{to_bytes, EpubOptions};
 use zip::{CompressionMethod, ZipArchive};
 
@@ -20,7 +20,7 @@ fn chapter(title: &str, blocks: Vec<Block>) -> Chapter {
     Chapter {
         title: title.into(),
         blocks,
-        front_matter: false,
+        ..Chapter::default()
     }
 }
 
@@ -352,4 +352,70 @@ fn packaging_is_deterministic() {
         to_bytes(&book, &options()).unwrap(),
         to_bytes(&book, &options()).unwrap()
     );
+}
+
+// --- Footnotes -------------------------------------------------------------
+
+fn annotated() -> Book {
+    let call = tinta_core::note_call(0).unwrap();
+    let mut chapter = chapter(
+        "Notas",
+        vec![
+            opening(&format!("Era{call} una mañana.")),
+            Block::paragraph("Otro párrafo."),
+        ],
+    );
+    chapter.notes = vec![
+        Note {
+            label: "1".into(),
+            text: "Según <otros>, & más.".into(),
+        },
+        Note {
+            label: "*".into(),
+            text: "Una nota sin llamada.".into(),
+        },
+    ];
+    let mut book = novel();
+    book.parts = vec![Part {
+        title: None,
+        chapters: vec![chapter],
+    }];
+    book
+}
+
+#[test]
+fn a_note_call_links_to_its_note() {
+    let xhtml = Epub::of(&annotated()).text("OEBPS/text/chapter-001.xhtml");
+
+    assert!(xhtml.contains(
+        r##"<span class="lead-in">ra<sup><a class="noteref" epub:type="noteref" role="doc-noteref" href="#note-1" id="noteref-1">1</a></sup>"##
+    ));
+}
+
+#[test]
+fn notes_close_the_chapter_as_footnotes_that_link_back() {
+    let xhtml = Epub::of(&annotated()).text("OEBPS/text/chapter-001.xhtml");
+
+    assert!(xhtml.contains(
+        r##"<aside epub:type="footnote" role="doc-footnote" id="note-1"><p><a class="note-label" href="#noteref-1">1</a> Según &lt;otros&gt;, &amp; más.</p></aside>"##
+    ));
+    let notes = xhtml.find("<aside").unwrap();
+    assert!(xhtml.find("Otro párrafo.").unwrap() < notes);
+}
+
+#[test]
+fn a_note_nobody_calls_is_kept_without_a_link_back() {
+    let xhtml = Epub::of(&annotated()).text("OEBPS/text/chapter-001.xhtml");
+
+    assert!(xhtml.contains(
+        r#"<aside epub:type="footnote" role="doc-footnote" id="note-2"><p><span class="note-label">*</span> Una nota sin llamada.</p></aside>"#
+    ));
+    assert!(!xhtml.contains("noteref-2"));
+}
+
+#[test]
+fn a_chapter_without_notes_has_no_notes_section() {
+    let xhtml = Epub::of(&novel()).text("OEBPS/text/chapter-001.xhtml");
+
+    assert!(!xhtml.contains("<aside"));
 }
