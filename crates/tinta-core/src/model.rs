@@ -38,6 +38,10 @@ pub struct Part {
 pub struct Chapter {
     pub title: String,
     pub blocks: Vec<Block>,
+    /// Matter before the first real chapter (title page, dedication,
+    /// epigraph): "Go to beginning" skips it and it gets no drop cap.
+    #[serde(default)]
+    pub front_matter: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

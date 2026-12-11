@@ -20,7 +20,8 @@ pub(crate) struct Contents {
     /// Documents in reading order.
     pub documents: Vec<Document>,
     pub toc: Vec<TocEntry>,
-    /// Where "Go to beginning" lands: the first chapter.
+    /// Where "Go to beginning" lands: the first chapter after the front
+    /// matter.
     pub start_href: String,
 }
 
@@ -29,12 +30,18 @@ impl Contents {
         let mut documents = Vec::new();
         let mut toc = Vec::new();
         let mut chapter_number = 0;
+        let mut first_chapter: Option<String> = None;
+        let mut first_body_chapter: Option<String> = None;
         for (part_index, part) in book.parts.iter().enumerate() {
             let mut entries = Vec::new();
             for chapter in &part.chapters {
                 chapter_number += 1;
                 let id = format!("chapter-{chapter_number:03}");
                 let href = format!("text/{id}.xhtml");
+                first_chapter.get_or_insert_with(|| href.clone());
+                if !chapter.front_matter {
+                    first_body_chapter.get_or_insert_with(|| href.clone());
+                }
                 entries.push(TocEntry {
                     title: chapter.title.clone(),
                     href: href.clone(),
@@ -68,11 +75,7 @@ impl Contents {
                 None => toc.extend(entries),
             }
         }
-        let start_href = documents
-            .iter()
-            .find(|document| document.id.starts_with("chapter-"))
-            .map(|document| document.href.clone())
-            .unwrap_or_default();
+        let start_href = first_body_chapter.or(first_chapter).unwrap_or_default();
         Self {
             documents,
             toc,

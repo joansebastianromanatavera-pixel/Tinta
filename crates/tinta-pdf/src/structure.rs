@@ -138,6 +138,9 @@ struct Layout<'t> {
     parts: Vec<Part>,
     part: Part,
     chapter: Option<Chapter>,
+    /// A chapter heading has been seen: text with no heading above it is
+    /// no longer front matter.
+    has_real_chapter: bool,
 }
 
 impl<'t> Layout<'t> {
@@ -147,15 +150,18 @@ impl<'t> Layout<'t> {
             parts: Vec::new(),
             part: Part::default(),
             chapter: None,
+            has_real_chapter: false,
         }
     }
 
     fn push_block(&mut self, block: Block) {
         let book_title = self.book_title;
+        let front_matter = !self.has_real_chapter;
         self.chapter
             .get_or_insert_with(|| Chapter {
                 title: book_title.to_owned(),
                 blocks: Vec::new(),
+                front_matter,
             })
             .blocks
             .push(block);
@@ -163,9 +169,11 @@ impl<'t> Layout<'t> {
 
     fn open_chapter(&mut self, title: String) {
         self.close_chapter();
+        self.has_real_chapter = true;
         self.chapter = Some(Chapter {
             title,
             blocks: Vec::new(),
+            front_matter: false,
         });
     }
 
@@ -188,8 +196,16 @@ impl<'t> Layout<'t> {
         }
     }
 
+    /// A book without chapter headings is all body: its only chapter is
+    /// the text itself, not matter in front of it.
     fn finish(mut self) -> Vec<Part> {
         self.close_part();
+        if !self.has_real_chapter {
+            self.parts
+                .iter_mut()
+                .flat_map(|part| &mut part.chapters)
+                .for_each(|chapter| chapter.front_matter = false);
+        }
         self.parts
     }
 }

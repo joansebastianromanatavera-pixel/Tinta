@@ -20,7 +20,23 @@ fn chapter(title: &str, blocks: Vec<Block>) -> Chapter {
     Chapter {
         title: title.into(),
         blocks,
+        front_matter: false,
     }
+}
+
+/// A book that opens with a dedication before its first real chapter.
+fn with_front_matter() -> Book {
+    let mut dedication = chapter("Mar & fondo", vec![Block::paragraph("Para mi madre.")]);
+    dedication.front_matter = true;
+    let mut book = novel();
+    book.parts.insert(
+        0,
+        Part {
+            title: None,
+            chapters: vec![dedication],
+        },
+    );
+    book
 }
 
 fn opening(text: &str) -> Block {
@@ -215,6 +231,30 @@ fn go_to_beginning_points_to_the_first_chapter() {
     assert!(
         opf.contains(r#"<reference type="text" title="Inicio" href="text/chapter-001.xhtml"/>"#)
     );
+}
+
+#[test]
+fn go_to_beginning_skips_the_front_matter() {
+    let mut epub = Epub::of(&with_front_matter());
+
+    let nav = epub.text("OEBPS/nav.xhtml");
+    assert!(nav.contains(r#"<a epub:type="bodymatter" href="text/chapter-002.xhtml">"#));
+    let opf = epub.text("OEBPS/content.opf");
+    assert!(
+        opf.contains(r#"<reference type="text" title="Inicio" href="text/chapter-002.xhtml"/>"#)
+    );
+}
+
+#[test]
+fn front_matter_is_declared_as_such() {
+    let mut epub = Epub::of(&with_front_matter());
+
+    assert!(epub
+        .text("OEBPS/text/chapter-001.xhtml")
+        .contains(r#"<body epub:type="frontmatter">"#));
+    assert!(epub
+        .text("OEBPS/text/chapter-002.xhtml")
+        .contains(r#"<body epub:type="bodymatter">"#));
 }
 
 #[test]

@@ -21,6 +21,7 @@ fn book_with(texts: &[&str]) -> Book {
             chapters: vec![Chapter {
                 title: "Uno".into(),
                 blocks: texts.iter().map(|text| Block::paragraph(*text)).collect(),
+                front_matter: false,
             }],
         }],
     }

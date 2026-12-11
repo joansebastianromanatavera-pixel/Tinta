@@ -359,6 +359,22 @@ fn text_before_the_first_heading_opens_a_chapter_named_after_the_book() {
 }
 
 #[test]
+fn text_before_the_first_heading_is_front_matter() {
+    let doc = document(vec![
+        page().paragraph(BODY, "Para mi madre.").build(),
+        page()
+            .heading("Uno", CHAPTER_SIZE)
+            .paragraph(BODY, "A.")
+            .build(),
+    ]);
+
+    let book = rebuild(&doc, FALLBACK_TITLE);
+
+    let front_matter: Vec<bool> = book.chapters().map(|c| c.front_matter).collect();
+    assert_eq!(front_matter, [true, false]);
+}
+
+#[test]
 fn a_document_without_headings_is_a_single_chapter() {
     let doc = document(vec![page().paragraph(BODY, "Solo texto.").build()]);
 
@@ -366,6 +382,10 @@ fn a_document_without_headings_is_a_single_chapter() {
 
     assert_eq!(chapter_titles(&book), [FALLBACK_TITLE]);
     assert_eq!(book.metadata.title, FALLBACK_TITLE);
+    assert!(
+        book.chapters().all(|chapter| !chapter.front_matter),
+        "a book with no headings is all body, not front matter"
+    );
 }
 
 #[test]

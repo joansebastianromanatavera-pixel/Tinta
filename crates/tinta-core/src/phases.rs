@@ -25,7 +25,8 @@ impl Phase for TypographyCleanup {
 }
 
 /// Marks the first paragraph of each chapter so it is rendered with a drop
-/// cap and small caps, like a professionally typeset edition.
+/// cap and small caps, like a professionally typeset edition. Front matter
+/// is not a chapter opening and keeps plain paragraphs.
 pub struct MarkOpeningParagraphs;
 
 impl Phase for MarkOpeningParagraphs {
@@ -35,12 +36,13 @@ impl Phase for MarkOpeningParagraphs {
 
     fn apply(&self, mut book: Book) -> Result<Book, PhaseError> {
         for chapter in book.chapters_mut() {
+            let opens_chapter = !chapter.front_matter;
             let mut paragraphs = chapter.blocks.iter_mut().filter_map(|block| match block {
                 Block::Paragraph { opening, .. } => Some(opening),
                 _ => None,
             });
             if let Some(first) = paragraphs.next() {
-                *first = true;
+                *first = opens_chapter;
             }
             paragraphs.for_each(|opening| *opening = false);
         }

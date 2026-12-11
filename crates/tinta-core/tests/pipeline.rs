@@ -6,6 +6,7 @@ fn chapter(title: &str, blocks: Vec<Block>) -> Chapter {
     Chapter {
         title: title.into(),
         blocks,
+        front_matter: false,
     }
 }
 
@@ -215,4 +216,22 @@ fn standard_pipeline_turns_raw_pdf_text_into_a_finished_book() {
         }]
     );
     assert_eq!(book.metadata.language.as_deref(), Some("es"));
+}
+
+#[test]
+fn front_matter_gets_no_opening_paragraph() {
+    let mut dedication = chapter("Prueba", vec![Block::paragraph("Para mi madre.")]);
+    dedication.front_matter = true;
+    let book = book(vec![
+        dedication,
+        chapter("Uno", vec![Block::paragraph("Era una mañana.")]),
+    ]);
+
+    let book = MarkOpeningParagraphs.apply(book).unwrap();
+
+    let openings: Vec<bool> = book
+        .chapters()
+        .map(|chapter| matches!(chapter.blocks[0], Block::Paragraph { opening: true, .. }))
+        .collect();
+    assert_eq!(openings, [false, true]);
 }

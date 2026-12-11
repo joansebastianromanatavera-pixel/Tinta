@@ -17,17 +17,25 @@ const DIALOGUE_DASHES: [char; 3] = ['—', '–', '-'];
 /// A lead-in stops after the word that closes a clause.
 const CLAUSE_END: [char; 8] = [',', '.', ';', ':', '!', '?', '…', ')'];
 const DEEPEST_HEADING: u8 = 6;
+/// EPUB structural semantics of a document's body.
+const BODY_MATTER: &str = "bodymatter";
+const FRONT_MATTER: &str = "frontmatter";
 
 pub(crate) fn chapter(chapter: &Chapter, language: &str) -> String {
-    let mut body = format!(
-        r#"<section epub:type="chapter" role="doc-chapter"><h1>{}</h1>"#,
-        escape(&chapter.title)
-    );
+    let (matter, section) = if chapter.front_matter {
+        (FRONT_MATTER, "<section>")
+    } else {
+        (
+            BODY_MATTER,
+            r#"<section epub:type="chapter" role="doc-chapter">"#,
+        )
+    };
+    let mut body = format!("{section}<h1>{}</h1>", escape(&chapter.title));
     for block in &chapter.blocks {
         body.push_str(&self::block(block));
     }
     body.push_str("</section>");
-    document(&chapter.title, language, &body)
+    document(&chapter.title, language, matter, &body)
 }
 
 pub(crate) fn part(title: &str, language: &str) -> String {
@@ -35,10 +43,10 @@ pub(crate) fn part(title: &str, language: &str) -> String {
         r#"<section epub:type="part" role="doc-part"><h1 class="part">{}</h1></section>"#,
         escape(title)
     );
-    document(title, language, &body)
+    document(title, language, BODY_MATTER, &body)
 }
 
-fn document(title: &str, language: &str, body: &str) -> String {
+fn document(title: &str, language: &str, matter: &str, body: &str) -> String {
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
@@ -48,7 +56,7 @@ fn document(title: &str, language: &str, body: &str) -> String {
 <title>{title}</title>
 <link rel="stylesheet" type="text/css" href="../style.css"/>
 </head>
-<body epub:type="bodymatter">
+<body epub:type="{matter}">
 {body}
 </body>
 </html>
