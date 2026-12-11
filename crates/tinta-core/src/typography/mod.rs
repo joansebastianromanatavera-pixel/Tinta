@@ -3,6 +3,13 @@
 //! PDF extraction leaves tell-tale artefacts: broken ligatures, invisible
 //! soft hyphens, words split across lines and straight quotes. Each rule is a
 //! small pure function; [`clean`] applies them all in the right order.
+//! [`clean_with`] also takes the book's [`Vocabulary`], so a compound broken
+//! at a line end keeps its hyphen when the book writes it hyphenated.
+
+mod vocabulary;
+
+pub use vocabulary::Vocabulary;
+use vocabulary::{first_word, word_before_hyphen};
 
 const LIGATURES: [(char, &str); 7] = [
     ('\u{FB00}', "ff"),
@@ -25,9 +32,15 @@ const EM_DASH: &str = "—";
 
 /// Applies every typographic rule. Idempotent.
 pub fn clean(text: &str) -> String {
+    clean_with(text, &Vocabulary::default())
+}
+
+/// Applies every typographic rule, deciding line-end hyphens with the
+/// vocabulary of the whole book. Idempotent.
+pub fn clean_with(text: &str, vocabulary: &Vocabulary) -> String {
     let text = remove_invisible(text);
     let text = fix_ligatures(&text);
-    let text = join_broken_lines(&text);
+    let text = join_broken_lines_with(&text, vocabulary);
     let text = collapse_spaces(&text);
     let text = normalize_punctuation(&text);
     smart_quotes(&text)
@@ -53,6 +66,12 @@ pub fn remove_invisible(text: &str) -> String {
 /// A word hyphenated at a line end is rejoined when the next line starts in
 /// lowercase; otherwise lines are joined with a space.
 pub fn join_broken_lines(text: &str) -> String {
+    join_broken_lines_with(text, &Vocabulary::default())
+}
+
+/// Like [`join_broken_lines`], but a compound the book writes hyphenated
+/// (`rose-red`) keeps its hyphen.
+pub fn join_broken_lines_with(text: &str, vocabulary: &Vocabulary) -> String {
     let mut out = String::with_capacity(text.len());
     for line in text.lines() {
         let line = line.trim();
@@ -60,7 +79,10 @@ pub fn join_broken_lines(text: &str) -> String {
             continue;
         }
         let starts_lowercase = line.chars().next().is_some_and(char::is_lowercase);
-        if ends_with_word_hyphen(&out) && starts_lowercase {
+        if ends_with_word_hyphen(&out)
+            && starts_lowercase
+            && !vocabulary.keeps_hyphen(word_before_hyphen(&out), first_word(line))
+        {
             out.pop();
         } else if !out.is_empty() && !out.ends_with('-') {
             out.push(' ');

@@ -3,7 +3,7 @@
 use crate::language;
 use crate::model::{Block, Book};
 use crate::pipeline::{Phase, PhaseError, Pipeline};
-use crate::typography;
+use crate::typography::{self, Vocabulary};
 
 /// Deep typographic cleanup of every text block (phase 6).
 pub struct TypographyCleanup;
@@ -14,10 +14,15 @@ impl Phase for TypographyCleanup {
     }
 
     fn apply(&self, mut book: Book) -> Result<Book, PhaseError> {
+        let vocabulary = Vocabulary::from_texts(
+            book.chapters()
+                .flat_map(|chapter| &chapter.blocks)
+                .filter_map(Block::text),
+        );
         for chapter in book.chapters_mut() {
             chapter.title = typography::clean(&chapter.title);
             for text in chapter.blocks.iter_mut().filter_map(Block::text_mut) {
-                *text = typography::clean(text);
+                *text = typography::clean_with(text, &vocabulary);
             }
         }
         Ok(book)

@@ -1,6 +1,6 @@
 use tinta_core::typography::{
-    clean, collapse_spaces, fix_ligatures, join_broken_lines, normalize_punctuation,
-    remove_invisible, smart_quotes,
+    clean, clean_with, collapse_spaces, fix_ligatures, join_broken_lines, join_broken_lines_with,
+    normalize_punctuation, remove_invisible, smart_quotes, Vocabulary,
 };
 
 #[test]
@@ -98,4 +98,77 @@ fn clean_applies_every_rule() {
 fn clean_is_idempotent() {
     let once = clean("\"Hola\" -- dijo... con-\nversando");
     assert_eq!(clean(&once), once);
+}
+
+// --- Hyphens at line ends, decided by the book's own vocabulary ----------
+
+#[test]
+fn keeps_the_hyphen_of_a_compound_the_book_writes_with_a_hyphen() {
+    let vocabulary = Vocabulary::from_texts(["the rose-red sky"]);
+
+    assert_eq!(
+        join_broken_lines_with("a rose-\nred flower", &vocabulary),
+        "a rose-red flower"
+    );
+}
+
+#[test]
+fn joins_a_word_the_book_writes_whole() {
+    let vocabulary = Vocabulary::from_texts(["two cigarettes"]);
+
+    assert_eq!(
+        join_broken_lines_with("his ciga-\nrettes", &vocabulary),
+        "his cigarettes"
+    );
+}
+
+#[test]
+fn the_more_frequent_spelling_wins() {
+    let vocabulary = Vocabulary::from_texts(["to-morrow", "tomorrow", "tomorrow"]);
+
+    assert_eq!(
+        join_broken_lines_with("see you to-\nmorrow", &vocabulary),
+        "see you tomorrow"
+    );
+}
+
+#[test]
+fn an_unknown_word_is_joined() {
+    assert_eq!(
+        join_broken_lines_with("la conver-\nsión", &Vocabulary::default()),
+        "la conversión"
+    );
+}
+
+#[test]
+fn compounds_of_several_words_are_recognised() {
+    let vocabulary = Vocabulary::from_texts(["a good-for-nothing boy"]);
+
+    assert_eq!(
+        join_broken_lines_with("that good-for-\nnothing", &vocabulary),
+        "that good-for-nothing"
+    );
+}
+
+#[test]
+fn fragments_of_broken_words_are_not_vocabulary() {
+    // "frame-" and "maker" here are halves of a broken line, not the
+    // compound itself: they must not vote for keeping the hyphen.
+    let vocabulary = Vocabulary::from_texts(["the frame-\nmaker came"]);
+
+    assert_eq!(
+        join_broken_lines_with("a frame-\nmaker", &vocabulary),
+        "a framemaker"
+    );
+}
+
+#[test]
+fn vocabulary_sees_through_ligatures_and_soft_hyphens() {
+    let vocabulary =
+        Vocabulary::from_texts(["self-\u{FB01}nancing", "a self-\u{FB01}nancing fund"]);
+
+    assert_eq!(
+        clean_with("self-\nfinancing", &vocabulary),
+        "self-financing"
+    );
 }

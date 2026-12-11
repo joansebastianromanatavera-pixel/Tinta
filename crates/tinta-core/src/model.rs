@@ -74,6 +74,16 @@ impl Block {
         }
     }
 
+    /// The block's text, if it carries any.
+    pub fn text(&self) -> Option<&str> {
+        match self {
+            Self::Heading { text, .. } | Self::Paragraph { text, .. } | Self::Quote { text } => {
+                Some(text)
+            }
+            Self::Image { .. } => None,
+        }
+    }
+
     /// Mutable access to the block's text, if it carries any.
     pub fn text_mut(&mut self) -> Option<&mut String> {
         match self {

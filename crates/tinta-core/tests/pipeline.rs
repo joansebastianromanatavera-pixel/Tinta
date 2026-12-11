@@ -235,3 +235,21 @@ fn front_matter_gets_no_opening_paragraph() {
         .collect();
     assert_eq!(openings, [false, true]);
 }
+
+#[test]
+fn cleanup_keeps_hyphens_the_book_itself_uses() {
+    let book = book(vec![chapter(
+        "Uno",
+        vec![
+            Block::paragraph("The rose-red sky."),
+            Block::paragraph("A rose-\nred flower and a ciga-\nrette."),
+        ],
+    )]);
+
+    let book = TypographyCleanup.apply(book).unwrap();
+
+    assert_eq!(
+        book.parts[0].chapters[0].blocks[1],
+        Block::paragraph("A rose-red flower and a cigarette.")
+    );
+}
