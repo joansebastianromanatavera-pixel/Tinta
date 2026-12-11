@@ -19,6 +19,9 @@ impl Phase for TypographyCleanup {
                 .flat_map(|chapter| &chapter.blocks)
                 .filter_map(Block::text),
         );
+        for title in book.parts.iter_mut().filter_map(|part| part.title.as_mut()) {
+            *title = typography::clean(title);
+        }
         for chapter in book.chapters_mut() {
             chapter.title = typography::clean(&chapter.title);
             for text in chapter.blocks.iter_mut().filter_map(Block::text_mut) {

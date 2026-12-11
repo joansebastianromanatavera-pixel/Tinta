@@ -253,3 +253,13 @@ fn cleanup_keeps_hyphens_the_book_itself_uses() {
         Block::paragraph("A rose-red flower and a cigarette.")
     );
 }
+
+#[test]
+fn cleanup_also_cleans_part_titles() {
+    let mut book = book(vec![chapter("Uno", vec![Block::paragraph("Texto.")])]);
+    book.parts[0].title = Some("La \u{FB01}esta  de \"todos\"".into());
+
+    let book = TypographyCleanup.apply(book).unwrap();
+
+    assert_eq!(book.parts[0].title.as_deref(), Some("La fiesta de “todos”"));
+}
