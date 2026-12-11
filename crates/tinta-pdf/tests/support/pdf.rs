@@ -3,13 +3,17 @@
 //! an info dictionary. It lets tests round-trip pages through pdfium.
 
 use std::fmt::Write as _;
-use tinta_pdf::layout::{Document, TextLine};
+use tinta_pdf::layout::{Document, TextLine, NOTE_CALL};
 
 const REGULAR_FONT: &str = "F1";
 const BOLD_FONT: &str = "F2";
 /// Objects 1–4: catalog, page tree, regular font and bold font.
 const FIXED_OBJECTS: usize = 4;
 const INFO_OBJECT_OFFSET: usize = 1;
+/// Superscripts are set at this share of the line size…
+const SUPERSCRIPT_SIZE: f32 = 0.6;
+/// …and raised by this share of it, as word processors do.
+const SUPERSCRIPT_RISE: f32 = 0.35;
 
 pub fn write(document: &Document) -> Vec<u8> {
     let mut writer = Writer::default();
@@ -57,8 +61,30 @@ fn content(lines: &[TextLine], page_height: f32) -> Vec<u8> {
             )
             .as_bytes(),
         );
-        out.extend(pdf_string(&line.text));
-        out.extend_from_slice(b" Tj ET\n");
+        out.extend(text_with_calls(line, font));
+        out.extend_from_slice(b"ET\n");
+    }
+    out
+}
+
+/// Show operators for the text of a line, setting each note call as a
+/// smaller, raised label.
+fn text_with_calls(line: &TextLine, font: &str) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut labels = line.note_calls.iter();
+    for (index, segment) in line.text.split(NOTE_CALL).enumerate() {
+        if index > 0 {
+            let label = labels.next().expect("a label for every call");
+            let size = line.font_size * SUPERSCRIPT_SIZE;
+            let rise = line.font_size * SUPERSCRIPT_RISE;
+            out.extend(format!("/{font} {size} Tf {rise} Ts ").as_bytes());
+            out.extend(pdf_string(label));
+            out.extend(format!(" Tj /{font} {} Tf 0 Ts ", line.font_size).as_bytes());
+        }
+        if !segment.is_empty() {
+            out.extend(pdf_string(segment));
+            out.extend_from_slice(b" Tj ");
+        }
     }
     out
 }

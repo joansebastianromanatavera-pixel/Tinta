@@ -31,7 +31,10 @@ pub use pdfium::{read, PdfError, PdfiumLibrary};
 /// PDF metadata nor a title page provide one.
 pub fn rebuild(document: &Document, fallback_title: &str) -> Book {
     let mut pages = document.pages.clone();
-    pages.iter_mut().for_each(layout::Page::sort_lines);
+    for page in &mut pages {
+        page.sort_lines();
+        page.join_rows();
+    }
     let metrics = Metrics::measure(&pages);
     let titles = known_titles(document, &pages, metrics);
     furniture::strip(&mut pages, metrics, &titles);

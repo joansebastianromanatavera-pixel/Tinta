@@ -8,7 +8,8 @@ mod support;
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use support::{document, page, pdf};
-use tinta_pdf::layout::Document;
+use tinta_core::{note_call, Block, Note};
+use tinta_pdf::layout::{Document, TextLine};
 use tinta_pdf::{read, PdfError, PdfiumLibrary};
 
 const CHAPTER_SIZE: f32 = 18.0;
@@ -107,4 +108,63 @@ fn a_missing_file_is_unreadable() {
     let error = read(&library(), &path, &ignore_progress).unwrap_err();
 
     assert!(matches!(error, PdfError::Unreadable), "{error:?}");
+}
+
+#[test]
+fn footnotes_and_their_calls_survive_the_real_engine() {
+    let doc = document(vec![page()
+        .heading("La partida", CHAPTER_SIZE)
+        .indented(BODY)
+        .last("y se fue[^1] lejos.")
+        .gap()
+        .footnote("[^1]", "Una nota al pie.")
+        .build()]);
+    let path = write_pdf("footnotes", &doc);
+
+    let book = read(&library(), &path, &ignore_progress).unwrap();
+
+    let chapter = &book.parts[0].chapters[0];
+    assert_eq!(
+        chapter.notes,
+        [Note {
+            label: "1".into(),
+            text: "Una nota al pie.".into(),
+        }]
+    );
+    let call = note_call(0).unwrap();
+    let Block::Paragraph { text, .. } = &chapter.blocks[0] else {
+        panic!("a paragraph");
+    };
+    assert!(
+        text.ends_with(&format!("y se fue{call} lejos.")),
+        "{text:?}"
+    );
+}
+
+#[test]
+fn lines_side_by_side_across_a_gutter_stay_apart() {
+    let row = |text: &str, left: f32| TextLine {
+        text: text.into(),
+        left,
+        right: left + 150.0,
+        top: 100.0,
+        bottom: 111.0,
+        font_size: 11.0,
+        ..TextLine::default()
+    };
+    let mut doc = document(vec![page().build()]);
+    doc.pages[0].lines = vec![
+        row("Columna izquierda", 54.0),
+        row("Columna derecha", 240.0),
+    ];
+    let path = write_pdf("gutter", &doc);
+
+    let read = tinta_pdf::pdfium::extract(&library(), &path, &ignore_progress).unwrap();
+
+    let texts: Vec<&str> = read.pages[0]
+        .lines
+        .iter()
+        .map(|l| l.text.as_str())
+        .collect();
+    assert_eq!(texts, ["Columna izquierda", "Columna derecha"]);
 }

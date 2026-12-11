@@ -19,7 +19,7 @@ const MAX_LABEL_DIGITS: usize = 3;
 /// Characters a numeric label may end with (`1.`, `1)`).
 const LABEL_TERMINATORS: [char; 2] = ['.', ')'];
 /// Reference marks used as labels, possibly repeated (`**`, `††`).
-const LABEL_SYMBOLS: [char; 6] = ['*', '†', '‡', '§', '¶', '‖'];
+pub(crate) const LABEL_SYMBOLS: [char; 6] = ['*', '†', '‡', '§', '¶', '‖'];
 const MAX_SYMBOL_LABEL_LEN: usize = 3;
 
 /// Removes the footnotes of every page and returns them, page by page.
