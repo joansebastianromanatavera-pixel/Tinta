@@ -2,6 +2,7 @@
 
 #![allow(dead_code)]
 
+pub mod columns;
 pub mod pdf;
 
 use tinta_pdf::layout::{Document, Page, TextLine, NOTE_CALL};

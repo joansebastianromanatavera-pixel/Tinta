@@ -47,6 +47,22 @@ pub struct TextLine {
 /// descenders), so baselines alone do not tell.
 const SAME_ROW_OVERLAP: f32 = 0.5;
 
+/// Joins the pieces of each row of `lines`, sorted top to bottom.
+pub(crate) fn join_rows(lines: Vec<TextLine>) -> Vec<TextLine> {
+    let mut joined: Vec<TextLine> = Vec::with_capacity(lines.len());
+    let mut row: Vec<TextLine> = Vec::new();
+    for line in lines {
+        if row.first().is_some_and(|first| !first.same_row(&line)) {
+            joined.push(join(std::mem::take(&mut row)));
+        }
+        row.push(line);
+    }
+    if !row.is_empty() {
+        joined.push(join(row));
+    }
+    joined
+}
+
 /// The pieces of a row, left to right, as one line.
 fn join(mut pieces: Vec<TextLine>) -> TextLine {
     pieces.sort_by(|a, b| a.left.total_cmp(&b.left));
@@ -101,18 +117,7 @@ impl Page {
     /// running header with the page number far from the title); the
     /// rebuild reads rows. Expects sorted lines.
     pub(crate) fn join_rows(&mut self) {
-        let mut joined: Vec<TextLine> = Vec::with_capacity(self.lines.len());
-        let mut row: Vec<TextLine> = Vec::new();
-        for line in std::mem::take(&mut self.lines) {
-            if row.first().is_some_and(|first| !first.same_row(&line)) {
-                joined.push(join(std::mem::take(&mut row)));
-            }
-            row.push(line);
-        }
-        if !row.is_empty() {
-            joined.push(join(row));
-        }
-        self.lines = joined;
+        self.lines = join_rows(std::mem::take(&mut self.lines));
     }
 
     pub fn char_count(&self) -> usize {

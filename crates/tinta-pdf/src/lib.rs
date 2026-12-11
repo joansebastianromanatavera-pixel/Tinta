@@ -10,6 +10,7 @@ pub mod analysis;
 pub mod layout;
 pub mod pdfium;
 
+mod columns;
 mod footnotes;
 mod furniture;
 mod metrics;
@@ -31,10 +32,7 @@ pub use pdfium::{read, PdfError, PdfiumLibrary};
 /// PDF metadata nor a title page provide one.
 pub fn rebuild(document: &Document, fallback_title: &str) -> Book {
     let mut pages = document.pages.clone();
-    for page in &mut pages {
-        page.sort_lines();
-        page.join_rows();
-    }
+    pages.iter_mut().for_each(columns::reading_order);
     let metrics = Metrics::measure(&pages);
     let titles = known_titles(document, &pages, metrics);
     furniture::strip(&mut pages, metrics, &titles);

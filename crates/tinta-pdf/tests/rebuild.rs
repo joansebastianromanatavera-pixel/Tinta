@@ -852,3 +852,77 @@ fn the_page_number_below_the_footnotes_is_still_removed() {
 
     assert_eq!(book.parts[0].chapters[0].notes, [note("1", "La nota.")]);
 }
+
+// --- Two columns -----------------------------------------------------------
+
+mod columns {
+    use super::*;
+    use support::columns::{two_columns, LEFT, RIGHT};
+    use support::{MARGIN, PAGE_WIDTH};
+    use tinta_pdf::layout::TextLine;
+
+    #[test]
+    fn the_left_column_is_read_before_the_right_one() {
+        let doc = document(vec![two_columns(&LEFT, &RIGHT, Vec::new())]);
+
+        let book = rebuild(&doc, FALLBACK_TITLE);
+
+        assert_eq!(
+            paragraphs(&book),
+            [
+                "Era una vez una casa junto\nal mar donde vivía una familia\nde pescadores muy humildes.",
+                "Cada mañana salían antes del\nalba y volvían cuando el sol\nya se escondía tras el faro.",
+                "Un día llegó una carta que\nnadie esperaba y que lo cambió\ntodo para siempre en aquella\ncasa junto al mar.",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_title_across_both_columns_comes_first() {
+        let title = TextLine {
+            text: "La casa".into(),
+            left: PAGE_WIDTH / 2.0 - 40.0,
+            right: PAGE_WIDTH / 2.0 + 40.0,
+            top: MARGIN,
+            bottom: MARGIN + 18.0,
+            font_size: 18.0,
+            ..TextLine::default()
+        };
+        let doc = document(vec![two_columns(&LEFT, &RIGHT, vec![title])]);
+
+        let book = rebuild(&doc, FALLBACK_TITLE);
+
+        assert_eq!(chapter_titles(&book), ["La casa"]);
+        assert_eq!(paragraphs(&book).len(), 3);
+    }
+
+    #[test]
+    fn a_page_number_in_the_corner_is_still_removed() {
+        let number = TextLine {
+            text: "7".into(),
+            left: MARGIN,
+            right: MARGIN + 6.0,
+            top: 600.0,
+            bottom: 608.0,
+            font_size: 8.0,
+            ..TextLine::default()
+        };
+        let doc = document(vec![two_columns(&LEFT, &RIGHT, vec![number])]);
+
+        let book = rebuild(&doc, FALLBACK_TITLE);
+
+        assert!(paragraphs(&book).iter().all(|text| text != "7"));
+        assert_eq!(paragraphs(&book).len(), 3);
+    }
+
+    #[test]
+    fn a_few_margin_notes_are_not_a_second_column() {
+        let notes = ["Nota al margen<"];
+        let doc = document(vec![two_columns(&LEFT, &notes, Vec::new())]);
+
+        let book = rebuild(&doc, FALLBACK_TITLE);
+
+        // One column: the margin note stays beside the line it annotates.
+        assert!(paragraphs(&book)[0].starts_with("Era una vez una casa junto Nota al margen"));
+    }
+}

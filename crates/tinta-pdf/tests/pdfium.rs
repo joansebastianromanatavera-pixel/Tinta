@@ -7,6 +7,7 @@ mod support;
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
+use support::columns::{two_columns, LEFT, RIGHT};
 use support::{document, page, pdf};
 use tinta_core::{note_call, Block, Note};
 use tinta_pdf::layout::{Document, TextLine};
@@ -167,4 +168,26 @@ fn lines_side_by_side_across_a_gutter_stay_apart() {
         .map(|l| l.text.as_str())
         .collect();
     assert_eq!(texts, ["Columna izquierda", "Columna derecha"]);
+}
+
+#[test]
+fn a_two_column_page_is_read_column_by_column() {
+    let doc = document(vec![two_columns(&LEFT, &RIGHT, Vec::new())]);
+    let path = write_pdf("two-columns", &doc);
+
+    let book = read(&library(), &path, &ignore_progress).unwrap();
+
+    let texts: Vec<String> = book.parts[0].chapters[0]
+        .blocks
+        .iter()
+        .filter_map(|block| block.text().map(|text| text.replace('\n', " ")))
+        .collect();
+    assert_eq!(
+        texts,
+        [
+            "Era una vez una casa junto al mar donde vivía una familia de pescadores muy humildes.",
+            "Cada mañana salían antes del alba y volvían cuando el sol ya se escondía tras el faro.",
+            "Un día llegó una carta que nadie esperaba y que lo cambió todo para siempre en aquella casa junto al mar.",
+        ]
+    );
 }
