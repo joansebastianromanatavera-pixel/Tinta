@@ -16,9 +16,16 @@ const LINK_ERROR = {
   message: "Por ahora Tinta convierte archivos PDF. Los libros desde enlaces web llegarán pronto.",
 };
 
+/** What is on screen; the `to…` states guard transitions so they never overlap. */
+const View = Object.freeze({
+  start: "start",
+  toCard: "toCard",
+  card: "card",
+  toStart: "toStart",
+});
+
 const hero = document.getElementById("hero");
-/** Guards the hero ↔ card transitions so they never overlap. */
-let transitioning = false;
+let view = View.start;
 /** Identifies the conversion on screen; late results of older ones are ignored. */
 let session = 0;
 let converted = null;
@@ -44,18 +51,18 @@ onFileDrop({
 });
 
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && hero.style.display === "none") backToStart();
+  if (event.key === "Escape") backToStart();
 });
 
 /** Shows the card for `item` and runs `task`, which reports progress. */
 async function start(item, task) {
-  if (transitioning || hero.style.display === "none") return;
-  transitioning = true;
+  if (view !== View.start) return;
+  view = View.toCard;
   const current = ++session;
   converted = null;
   await hide(hero);
   card.present(item);
-  transitioning = false;
+  view = View.card;
 
   const report = (event) => {
     if (current === session) card.progress(event);
@@ -80,14 +87,14 @@ async function saveConverted() {
 }
 
 async function backToStart() {
-  if (transitioning || hero.style.display !== "none") return;
-  transitioning = true;
+  if (view !== View.card) return;
+  view = View.toStart;
   session += 1;
   converted = null;
   await card.dismiss();
   await actions.reset();
   await show(hero, "flex");
-  transitioning = false;
+  view = View.start;
 }
 
 function wait(ms) {
