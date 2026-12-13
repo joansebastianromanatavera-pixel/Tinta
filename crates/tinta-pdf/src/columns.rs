@@ -8,8 +8,7 @@
 //! short lines are measured the same way as on a one-column page.
 
 use crate::layout::{join_rows, Page, TextLine};
-use crate::metrics::size_key;
-use std::collections::BTreeMap;
+use crate::metrics::{dominant_size, most_common};
 
 /// Lines this long or longer are column text; shorter ones (a page number,
 /// a lone word) do not tell where the columns are.
@@ -29,7 +28,7 @@ pub(crate) fn reading_order(page: &mut Page) {
     page.sort_lines();
     match Gutter::find(&page.lines) {
         Some(gutter) => page.lines = gutter.read(std::mem::take(&mut page.lines)),
-        None => page.join_rows(),
+        None => page.lines = join_rows(std::mem::take(&mut page.lines)),
     }
 }
 
@@ -60,7 +59,7 @@ impl Gutter {
         let end = long.iter().map(|line| line.right).reduce(f32::max)?;
         let width = end - start;
         let (from, to) = (start + width * GUTTER_SPAN.0, start + width * GUTTER_SPAN.1);
-        let em = dominant_size(&long)? * MIN_GUTTER_EM;
+        let em = dominant_size(long.iter().copied())? * MIN_GUTTER_EM;
         long.iter()
             .map(|line| line.right)
             .filter(|&edge| (from..=to).contains(&edge))
@@ -187,35 +186,4 @@ impl Reader {
         self.close_across();
         self.ordered
     }
-}
-
-/// The most frequent value, rounded to whole points; the smallest on a
-/// tie, since indented first lines sit right of the margin.
-fn most_common(values: impl Iterator<Item = f32>) -> Option<f32> {
-    let mut counts: BTreeMap<i64, usize> = BTreeMap::new();
-    for value in values {
-        #[allow(clippy::cast_possible_truncation)]
-        let key = value.round() as i64;
-        *counts.entry(key).or_default() += 1;
-    }
-    let best = counts.values().copied().max()?;
-    #[allow(clippy::cast_precision_loss)]
-    counts
-        .into_iter()
-        .find(|&(_, count)| count == best)
-        .map(|(key, _)| key as f32)
-}
-
-fn dominant_size(lines: &[&TextLine]) -> Option<f32> {
-    let mut counts: BTreeMap<u32, (usize, f32)> = BTreeMap::new();
-    for line in lines {
-        let entry = counts
-            .entry(size_key(line.font_size))
-            .or_insert((0, line.font_size));
-        entry.0 += line.char_count();
-    }
-    counts
-        .into_values()
-        .max_by_key(|&(chars, _)| chars)
-        .map(|(_, size)| size)
 }

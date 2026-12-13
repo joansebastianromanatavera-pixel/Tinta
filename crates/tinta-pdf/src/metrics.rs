@@ -2,7 +2,7 @@
 //! the usual gap between lines. Every other heuristic is relative to them,
 //! so the rules work the same for a pocket novel and a large-format essay.
 
-use crate::layout::Page;
+use crate::layout::{Page, TextLine};
 use std::collections::BTreeMap;
 
 /// Font sizes closer than this are considered the same size.
@@ -66,14 +66,36 @@ fn size_from_key(key: u32) -> f32 {
 
 /// The size used by most characters of the document.
 fn body_size(pages: &[Page]) -> f32 {
+    dominant_size(pages.iter().flat_map(|page| &page.lines)).unwrap_or(DEFAULT_BODY_SIZE)
+}
+
+/// The size used by most characters of `lines`.
+pub(crate) fn dominant_size<'a>(lines: impl IntoIterator<Item = &'a TextLine>) -> Option<f32> {
     let mut chars_per_size: BTreeMap<u32, usize> = BTreeMap::new();
-    for line in pages.iter().flat_map(|page| &page.lines) {
+    for line in lines {
         *chars_per_size.entry(size_key(line.font_size)).or_default() += line.char_count();
     }
     chars_per_size
         .into_iter()
         .max_by_key(|&(_, chars)| chars)
-        .map_or(DEFAULT_BODY_SIZE, |(key, _)| size_from_key(key))
+        .map(|(key, _)| size_from_key(key))
+}
+
+/// The most frequent value, rounded to whole points; the smallest on a
+/// tie, since indented first lines sit right of the margin.
+pub(crate) fn most_common(values: impl IntoIterator<Item = f32>) -> Option<f32> {
+    let mut counts: BTreeMap<i64, usize> = BTreeMap::new();
+    for value in values {
+        #[allow(clippy::cast_possible_truncation)]
+        let key = value.round() as i64;
+        *counts.entry(key).or_default() += 1;
+    }
+    let best = counts.values().copied().max()?;
+    #[allow(clippy::cast_precision_loss)]
+    counts
+        .into_iter()
+        .find(|&(_, count)| count == best)
+        .map(|(key, _)| key as f32)
 }
 
 /// Whether most characters set at the body size are bold.

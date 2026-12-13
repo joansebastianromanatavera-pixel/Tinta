@@ -47,7 +47,10 @@ pub struct TextLine {
 /// descenders), so baselines alone do not tell.
 const SAME_ROW_OVERLAP: f32 = 0.5;
 
-/// Joins the pieces of each row of `lines`, sorted top to bottom.
+/// Joins the pieces of each row, left to right, into one line. The engine
+/// splits a row where wide whitespace separates its text (a running header
+/// with the page number far from the title); the rebuild reads rows.
+/// Expects `lines` sorted top to bottom.
 pub(crate) fn join_rows(lines: Vec<TextLine>) -> Vec<TextLine> {
     let mut joined: Vec<TextLine> = Vec::with_capacity(lines.len());
     let mut row: Vec<TextLine> = Vec::new();
@@ -112,14 +115,6 @@ impl Page {
             .sort_by(|a, b| a.top.total_cmp(&b.top).then(a.left.total_cmp(&b.left)));
     }
 
-    /// Joins the pieces of each row, left to right, into one line. The
-    /// engine splits a row where wide whitespace separates its text (a
-    /// running header with the page number far from the title); the
-    /// rebuild reads rows. Expects sorted lines.
-    pub(crate) fn join_rows(&mut self) {
-        self.lines = join_rows(std::mem::take(&mut self.lines));
-    }
-
     pub fn char_count(&self) -> usize {
         self.lines.iter().map(TextLine::char_count).sum()
     }
@@ -147,7 +142,7 @@ mod tests {
             ..Page::default()
         };
         page.sort_lines();
-        page.join_rows();
+        page.lines = join_rows(std::mem::take(&mut page.lines));
         page
     }
 

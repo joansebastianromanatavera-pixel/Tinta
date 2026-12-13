@@ -8,7 +8,7 @@
 use crate::drop_caps::merge_drop_caps;
 use crate::footnotes::Calls;
 use crate::layout::{Page, TextLine, NOTE_CALL};
-use crate::metrics::Metrics;
+use crate::metrics::{most_common, Metrics};
 use tinta_core::{note_index, Note};
 
 /// Indent, in ems, that marks the first line of a paragraph.
@@ -239,7 +239,7 @@ const PERCENT: usize = 100;
 
 impl Frame {
     fn measure(lines: &[&TextLine]) -> Option<Self> {
-        let left = most_common_left(lines)?;
+        let left = most_common(lines.iter().map(|line| line.left))?;
         let mut rights: Vec<f32> = lines.iter().map(|line| line.right).collect();
         rights.sort_by(f32::total_cmp);
         let index = ((rights.len() - 1) * RIGHT_EDGE_PERCENTILE).div_ceil(PERCENT);
@@ -248,20 +248,6 @@ impl Frame {
             right: rights[index],
         })
     }
-}
-
-/// The most frequent left edge; on a tie, the leftmost one, since first
-/// lines are indented to the right of the margin.
-fn most_common_left(lines: &[&TextLine]) -> Option<f32> {
-    let mut lefts: Vec<f32> = lines.iter().map(|line| line.left.round()).collect();
-    lefts.sort_by(f32::total_cmp);
-    let mut best: Option<(f32, usize)> = None;
-    for group in lefts.chunk_by(|a, b| (a - b).abs() < f32::EPSILON) {
-        if best.is_none_or(|(_, count)| group.len() > count) {
-            best = Some((group[0], group.len()));
-        }
-    }
-    best.map(|(left, _)| left)
 }
 
 /// Whether the text closes a sentence, looking past closing quotes and
