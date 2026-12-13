@@ -11,6 +11,7 @@ pub mod layout;
 pub mod pdfium;
 
 mod columns;
+mod drop_caps;
 mod footnotes;
 mod furniture;
 mod lines;
