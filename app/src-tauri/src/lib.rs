@@ -22,6 +22,12 @@ struct AppState {
     last_book: Mutex<Option<PathBuf>>,
 }
 
+impl From<tauri::Error> for ConversionError {
+    fn from(error: tauri::Error) -> Self {
+        Self::Io(std::io::Error::other(error.to_string()))
+    }
+}
+
 /// Releases the "converting" flag however the conversion ends.
 struct ConvertingGuard<'a>(&'a AtomicBool);
 
@@ -51,8 +57,7 @@ async fn convert_book(
             let _ = on_progress.send(event);
         })
     })
-    .await
-    .map_err(|error| ConversionError::Io(std::io::Error::other(error.to_string())))??;
+    .await??;
     *lock(&state.last_book) = Some(book_path);
     Ok(converted)
 }
@@ -63,9 +68,7 @@ async fn save_book(state: State<'_, AppState>, destination: String) -> Result<()
     let source = lock(&state.last_book)
         .clone()
         .ok_or(ConversionError::NothingToSave)?;
-    tauri::async_runtime::spawn_blocking(move || std::fs::copy(source, destination))
-        .await
-        .map_err(|error| ConversionError::Io(std::io::Error::other(error.to_string())))??;
+    tauri::async_runtime::spawn_blocking(move || std::fs::copy(source, destination)).await??;
     Ok(())
 }
 
@@ -81,11 +84,7 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 fn books_dir(app: &AppHandle) -> Result<PathBuf, ConversionError> {
-    let cache = app
-        .path()
-        .app_cache_dir()
-        .map_err(|error| ConversionError::Io(std::io::Error::other(error.to_string())))?;
-    Ok(cache.join(BOOKS_CACHE_DIR))
+    Ok(app.path().app_cache_dir()?.join(BOOKS_CACHE_DIR))
 }
 
 /// Where pdfium may live: bundled with the app, next to the executable,
