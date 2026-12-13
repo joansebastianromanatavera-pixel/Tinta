@@ -6,14 +6,14 @@
 // overshoot) and run in one requestAnimationFrame loop that sleeps when
 // everything has settled.
 
+import { reducedMotion } from "./motion.js";
+
 const LIGHT_REACH_PX = 360;
 const LIGHT_AMBIENT = 0.2;
 const SETTLE_EPSILON = 0.005;
 const MAX_FRAME_S = 1 / 30;
 const POSITION_STIFFNESS = 150;
 const INTENSITY_STIFFNESS = 90;
-
-const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 /** Critically damped spring: reaches its target smoothly, never overshoots. */
 class Spring {

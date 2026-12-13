@@ -10,7 +10,7 @@ export const springs = {
 };
 
 const REDUCED_FADE = { duration: 0.15, ease: "easeOut" };
-const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+export const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 /** Animates with a spring, or a plain fade if reduced motion is on. */
 export function move(element, keyframes, spring = springs.gentle) {

@@ -9,6 +9,8 @@
 //
 // It renders only while something changes, then sleeps.
 
+import { reducedMotion } from "./motion.js";
+
 const MAX_TRAIL = 32;
 const TRAIL_LIFE_S = 1.4;
 const TRAIL_SPACING_PX = 10;
@@ -150,7 +152,6 @@ export function initSand(canvas) {
   };
   gl.uniform1f(u.seed, Math.random() * 100);
 
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const trail = new Float32Array(MAX_TRAIL * 3);
   let trailHead = 0;
   let scale = 1;

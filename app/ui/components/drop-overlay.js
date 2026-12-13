@@ -1,6 +1,6 @@
 // Full-window drop target. The ring "breathes" while a file hovers.
 import { animate } from "motion";
-import { move, springs } from "../motion.js";
+import { move, reducedMotion, springs } from "../motion.js";
 
 const BREATH = { duration: 2.4, repeat: Infinity, ease: "easeInOut" };
 
@@ -13,7 +13,7 @@ export function createDropOverlay() {
     enter() {
       move(overlay, { opacity: 1 }, springs.snappy);
       move(ring, { scale: [0.85, 1] }, springs.soft);
-      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      if (!reducedMotion.matches) {
         breathing = animate(ring, { scale: [1, 1.04, 1] }, BREATH);
       }
     },
