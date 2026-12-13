@@ -173,7 +173,7 @@ fn vocabulary_sees_through_ligatures_and_soft_hyphens() {
     );
 }
 
-// --- Double hyphens -------------------------------------------------------
+// --- Double hyphens ------------------------------------------------------
 
 #[test]
 fn a_double_hyphen_between_words_is_a_dash() {

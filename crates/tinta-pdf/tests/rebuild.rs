@@ -116,7 +116,7 @@ fn short_final_line_ends_the_paragraph_at_a_page_break() {
     assert_eq!(paragraphs(&book).len(), 2);
 }
 
-// --- Running headers, footers and page numbers --------------------------
+// --- Running headers, footers and page numbers ---------------------------
 
 #[test]
 fn running_headers_repeated_across_pages_are_removed() {
@@ -682,7 +682,7 @@ fn a_bold_byline_does_not_join_the_title_above_it() {
     assert_eq!(section_headings(&book), ["Por Ana Pérez (1890)"]);
 }
 
-// --- Footnotes -------------------------------------------------------------
+// --- Footnotes -----------------------------------------------------------
 
 fn note(label: &str, text: &str) -> Note {
     Note {
@@ -853,7 +853,7 @@ fn the_page_number_below_the_footnotes_is_still_removed() {
     assert_eq!(book.parts[0].chapters[0].notes, [note("1", "La nota.")]);
 }
 
-// --- Two columns -----------------------------------------------------------
+// --- Two columns ---------------------------------------------------------
 
 mod columns {
     use super::*;

@@ -354,7 +354,7 @@ fn packaging_is_deterministic() {
     );
 }
 
-// --- Footnotes -------------------------------------------------------------
+// --- Footnotes -----------------------------------------------------------
 
 fn annotated() -> Book {
     let call = tinta_core::note_call(0).unwrap();

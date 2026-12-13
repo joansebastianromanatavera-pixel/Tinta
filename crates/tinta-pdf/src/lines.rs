@@ -30,7 +30,6 @@ pub(crate) struct GlyphBox {
     pub bottom: f32,
 }
 
-/// Groups glyphs, in content order, into lines.
 pub(crate) struct LineCollector {
     page_height: f32,
     lines: Vec<TextLine>,
