@@ -13,6 +13,7 @@ pub mod pdfium;
 mod columns;
 mod footnotes;
 mod furniture;
+mod lines;
 mod metrics;
 mod paragraphs;
 mod structure;
