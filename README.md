@@ -205,10 +205,10 @@ tinta/
 │   ├── src-tauri/          # Shell Tauri: comandos y composición de dependencias
 │   └── ui/                 # Interfaz
 │       ├── index.html
-│       ├── styles/         # tokens.css · base.css · motion.css
-│       └── components/     # Un módulo JS por componente
+│       ├── styles/         # tokens.css · base.css · glass.css · ambient.css
+│       ├── components/     # Un módulo JS por componente
+│       └── *.js            # main, api, motion, glass y la escena (sand, grain)
 ├── .github/workflows/      # CI: Linux, Windows y macOS
-├── CLAUDE.md
 └── README.md
 ```
 
@@ -414,14 +414,16 @@ Se usa [Conventional Commits](https://www.conventionalcommits.org/): `feat(core)
   - [x] Tokens de diseño y liquid glass
 - [ ] **Iteración 1: PDF → AZW3**
   - [x] Extracción con pdfium (párrafos, encabezados y pies, letra capital)
+  - [x] Dos columnas, títulos en negrita y portadillas
   - [x] Estructura e índice de dos niveles
   - [x] Detección de idioma y validación
   - [x] EPUB 3 listo para Kindle (validado con epubcheck)
   - [x] Conversión desde la app con progreso real y botón Guardar
-  - [ ] Notas al pie emergentes e imágenes
+  - [x] Notas al pie emergentes
+  - [ ] Imágenes (hoy la app avisa qué páginas las tienen)
   - [ ] Generador AZW3 nativo (EBOK, ASIN, APNX, miniatura)
 - [ ] **Iteración 2: interfaz**
-  - [ ] Insertar / Enlace con arrastrar y soltar
+  - [x] Insertar / Enlace con arrastrar y soltar
   - [ ] Vista previa por modelo
   - [ ] Edición de capítulos con deshacer
 - [ ] **Iteración 3: Kindle**
@@ -448,7 +450,7 @@ Se usa [Conventional Commits](https://www.conventionalcommits.org/): `feat(core)
 
 - **X-Ray** y las funciones que dependen de los servidores de Amazon no se pueden reproducir.
 - **KFX** depende de Kindle Previewer hasta que esté el generador nativo (fase 3).
-- Los **PDFs con maquetación compleja** (fórmulas, varias columnas) pueden requerir el modo recorte.
+- Los **PDFs con maquetación compleja** (fórmulas, tres o más columnas) pueden requerir el modo recorte; los de dos columnas se leen columna por columna.
 - El **correo** está limitado a 25 MB por el adjunto de Gmail; por USB no hay límite.
 
 ---
