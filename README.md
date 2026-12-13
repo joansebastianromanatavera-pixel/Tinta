@@ -4,7 +4,6 @@
 
 **Convierte cualquier libro en un ebook que en tu Kindle se ve como uno comprado, y llega solo a tu dispositivo.**
 
-Rust · Tauri · Linux, Windows y macOS · Monocromático · Liquid Glass · Cada detalle importa
 
 ![Estado](https://img.shields.io/badge/estado-en%20desarrollo-lightgrey)
 ![Rust](https://img.shields.io/badge/rust-stable-black)
